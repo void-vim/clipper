@@ -36,6 +36,37 @@ def escape_filter_path(path: str) -> str:
     path = path.replace(":", "\\:")
     return path
 
+def find_font_file(fonts_dir: str) -> str:
+    if not fonts_dir or not os.path.isdir(fonts_dir):
+        return None
+    for fname in sorted(os.listdir(fonts_dir)):
+        if fname.lower().endswith((".ttf", ".otf")):
+            return os.path.join(fonts_dir, fname)
+    return None
+
+def escape_drawtext(text: str) -> str:
+    # ffmpeg drawtext 'text' param needs these escaped
+    text = text.replace("\\", "\\\\")
+    text = text.replace(":", "\\:")
+    text = text.replace("'", "\u2019")  # curly apostrophe avoids quote-escaping headaches
+    text = text.replace("%", "\\%")
+    return text
+
+def wrap_hook_text(text: str, max_chars_per_line: int = 22) -> str:
+    if len(text) <= max_chars_per_line:
+        return text
+    words = text.split()
+    line1, line2 = [], []
+    current = line1
+    length = 0
+    for w in words:
+        if current is line1 and length + len(w) + 1 > max_chars_per_line and line1:
+            current = line2
+            length = 0
+        current.append(w)
+        length += len(w) + 1
+    return " ".join(line1) + "\n" + " ".join(line2)
+
 def transcribe_video(video_path: str, max_duration: float = None) -> tuple:
     log("INFO", f"Starting local transcription using Whisper model '{WHISPER_MODEL}'...")
     model = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
@@ -63,7 +94,7 @@ def transcribe_video(video_path: str, max_duration: float = None) -> tuple:
     log("INFO", f"Transcribed {len(transcript_data)} segments, {len(word_data)} words.")
     return transcript_data, word_data
 
-def find_best_moment(transcript_data: list) -> tuple:
+def find_best_moment(transcript_data: list) -> list:
     log("INFO", f"Sending formatted transcript to local Ollama model '{OLLAMA_MODEL}'...")
 
     formatted_transcript = ""
@@ -72,7 +103,7 @@ def find_best_moment(transcript_data: list) -> tuple:
 
     prompt = f"""You are a viral clips editor for a comedy/interview podcast channel similar to CONO or Matan Even style content.
 
-Analyze the transcript below and identify ONE single continuous segment (20-59 seconds) that is the MOST likely to go viral as a short-form clip (TikTok/Reels/Shorts).
+Analyze the transcript below and identify all high-potential continuous segments (each 20-59 seconds long) that are likely to go viral as short-form clips (TikTok/Reels/Shorts). If multiple interesting moments exist, return all of them.
 
 Prioritize segments with:
 - A shocking, absurd, or unhinged claim/statement
@@ -87,7 +118,13 @@ AVOID segments that:
 - Are mostly explanation/rambling without a clear peak
 - Are sponsor reads or ads
 
-Respond STRICTLY in JSON format with two keys: "start_time" and "end_time" (float numbers in seconds). No markdown, no explanation, no extra text.
+Respond STRICTLY in JSON format returning a JSON array of objects, where each object contains three keys: "start_time", "end_time" (float numbers in seconds), and "hook" (a short punchy headline, max 8 words, that teases the clip and would work as an on-screen title card). No markdown, no explanation, no extra text.
+
+Example format:
+[
+  {{"start_time": 155.16, "end_time": 188.46, "hook": "He said WHAT about height boosters?"}},
+  {{"start_time": 680.00, "end_time": 718.50, "hook": "\\"I'm the f**king villain\\""}}
+]
 
 Transcript:
 {formatted_transcript}
@@ -131,14 +168,15 @@ Transcript:
         if "start_time" not in item or "end_time" not in item:
             log("WARN", f"Skipping malformed segment (missing keys): {item}")
             continue
-        segments.append((float(item["start_time"]), float(item["end_time"])))
+        hook = item.get("hook", "").strip()
+        segments.append((float(item["start_time"]), float(item["end_time"]), hook))
 
     if not segments:
         raise ValueError(f"No valid segments parsed from Ollama response: {result}")
 
     log("INFO", f"Identified {len(segments)} candidate segment(s):")
-    for s, e in segments:
-        log("INFO", f"  {s:.2f}s - {e:.2f}s")
+    for s, e, h in segments:
+        log("INFO", f"  {s:.2f}s - {e:.2f}s  hook: {h!r}")
 
     return segments
 
@@ -165,6 +203,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
     events = []
+
     for i in range(0, len(words_in_range), WORDS_PER_CHUNK):
         chunk = words_in_range[i:i + WORDS_PER_CHUNK]
         if not chunk:
@@ -194,20 +233,48 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.write("\n".join(events))
         f.write("\n")
 
-def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, ass_file: str, out_file: str, fonts_dir: str = None):
+def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, ass_file: str, out_file: str, fonts_dir: str = None, hook_text: str = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
         if fonts_dir and os.path.isdir(fonts_dir):
             escaped_fonts_dir = escape_filter_path(fonts_dir)
-            filter_complex = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}:fontsdir={escaped_fonts_dir}[v]"
+            chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}:fontsdir={escaped_fonts_dir}"
         else:
             if fonts_dir:
                 log("WARN", f"fonts_dir '{fonts_dir}' not found, falling back to system fonts.")
-            filter_complex = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}[v]"
+            chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}"
     else:
-        filter_complex = "[1:v]crop=ih*(9/16):ih,scale=1080:1920[v]"
+        chain = "[1:v]crop=ih*(9/16):ih,scale=1080:1920"
+
+    if hook_text:
+        font_file = find_font_file(fonts_dir)
+        wrapped_text = wrap_hook_text(hook_text)
+        box_y = 60
+        box_padding = 24
+
+        escaped_text = escape_drawtext(wrapped_text)
+        drawtext_parts = [
+            f"text='{escaped_text}'",
+            "fontcolor=black",
+            "fontsize=60",
+            "line_spacing=10",
+            "box=1",
+            "boxcolor=white@1.0",
+            f"boxborderw={box_padding}",
+            "borderw=1",
+            "bordercolor=black",
+            "x=(w-text_w)/2",
+            f"y={box_y}",
+        ]
+        if font_file:
+            drawtext_parts.insert(0, f"fontfile={escape_filter_path(font_file)}")
+        else:
+            log("WARN", "No .ttf/.otf font found in fonts_dir for hook text, using ffmpeg default font.")
+        chain += ",drawtext=" + ":".join(drawtext_parts)
+
+    filter_complex = chain + "[v]"
 
     cmd = [
         "ffmpeg", "-y",
@@ -250,6 +317,7 @@ def parse_args():
     p.add_argument("--test", type=float, help="Skip Ollama and render first N seconds directly", default=None)
     p.add_argument("--clip", type=str, help='Manually specify clip range as "start end" in seconds, e.g. --clip "155.16 188.46" (skips Ollama)', default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
+    p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     return p.parse_args()
 
 def load_transcript_file(path: str, test_duration: float = None) -> list:
@@ -334,6 +402,8 @@ def main():
                 json.dump(word_data, f)
             log("INFO", f"Full transcript saved to: {transcript_file}")
 
+        generated_hook = None
+
         if manual_start is not None:
             log("INFO", f"Manual mode: rendering {manual_start}s to {manual_end}s without Ollama")
             start_time = manual_start
@@ -347,11 +417,11 @@ def main():
         else:
             candidates = find_best_moment(transcript)
             if len(candidates) == 1:
-                start_time, end_time = candidates[0]
+                start_time, end_time, generated_hook = candidates[0]
             else:
                 print("\nMultiple candidate segments found:")
-                for idx, (s, e) in enumerate(candidates, start=1):
-                    print(f"  [{idx}] {s:.2f}s - {e:.2f}s ({e - s:.1f}s)")
+                for idx, (s, e, h) in enumerate(candidates, start=1):
+                    print(f"  [{idx}] {s:.2f}s - {e:.2f}s ({e - s:.1f}s)  hook: {h!r}")
                 choice = input(f"Pick segment number [1-{len(candidates)}] (default 1): ").strip()
                 if not choice:
                     choice = "1"
@@ -362,8 +432,11 @@ def main():
                 except ValueError:
                     log("WARN", f"Invalid choice '{choice}', defaulting to [1].")
                     idx = 1
-                start_time, end_time = candidates[idx - 1]
+                start_time, end_time, generated_hook = candidates[idx - 1]
             duration = end_time - start_time
+
+        # --hook flag always wins if given; otherwise use Ollama-generated hook (if any)
+        hook_text = args.hook if args.hook else (generated_hook or None)
 
         clip_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
         output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.mp4")
@@ -379,7 +452,7 @@ def main():
         if event_count == 0:
             log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
 
-        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir)
+        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir, hook_text=hook_text)
 
         log("INFO", f"Video processing completed successfully: {output_clip}")
     except Exception as err:
