@@ -220,11 +220,11 @@ def parse_args():
     p.add_argument("input_video", help="Path to source podcast/video file")
     p.add_argument("background_video", help="Path to background gameplay video")
     p.add_argument("--transcript", help="Path to existing transcript text file to skip transcription", default=None)
-    p.add_argument("--test-duration", type=float, help="Skip Ollama and render first N seconds directly", default=None)
+    p.add_argument("--test", type=float, help="Skip Ollama and render first N seconds directly", default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
     return p.parse_args()
 
-def load_transcript_file(path: str, test_duration: float = None) -> list:
+def load_transcript_file(path: str, test: float = None) -> list:
     transcript = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -234,7 +234,7 @@ def load_transcript_file(path: str, test_duration: float = None) -> list:
             try:
                 time_part, text = line.split("] ", 1)
                 start_str, end_str = time_part[1:].split(" - ")
-                if test_duration is not None and float(start_str) > test_duration:
+                if test is not None and float(start_str) > test:
                     break
                 transcript.append({
                     "start": float(start_str),
@@ -267,11 +267,11 @@ def main():
     word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}_words.json")
 
     try:
-        test_duration = args.test_duration
+        test = args.test
 
         if args.transcript:
             log("INFO", f"Loading existing transcript from: {args.transcript}")
-            transcript = load_transcript_file(args.transcript, test_duration)
+            transcript = load_transcript_file(args.transcript, test)
             if os.path.exists(word_transcript_file):
                 with open(word_transcript_file, "r", encoding="utf-8") as f:
                     word_data = json.load(f)
@@ -280,7 +280,7 @@ def main():
                 sys.exit(1)
             log("INFO", f"Loaded {len(transcript)} transcript segments, {len(word_data)} words.")
         else:
-            transcript, word_data = transcribe_video(input_video, max_duration=test_duration)
+            transcript, word_data = transcribe_video(input_video, max_duration=test)
             with open(transcript_file, "w", encoding="utf-8") as f:
                 for item in transcript:
                     f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")
@@ -288,11 +288,11 @@ def main():
                 json.dump(word_data, f)
             log("INFO", f"Full transcript saved to: {transcript_file}")
 
-        if test_duration is not None:
-            log("INFO", f"Test mode: rendering first {test_duration}s without Ollama")
+        if test is not None:
+            log("INFO", f"Test mode: rendering first {test}s without Ollama")
             start_time = 0.0
-            end_time = test_duration
-            duration = test_duration
+            end_time = test
+            duration = test
         else:
             start_time, end_time = find_best_moment(transcript)
             duration = end_time - start_time
