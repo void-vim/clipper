@@ -36,13 +36,18 @@ def escape_filter_path(path: str) -> str:
     path = path.replace(":", "\\:")
     return path
 
-def find_font_file(fonts_dir: str) -> str:
+def find_font_file(fonts_dir: str, preferred_name: str = None) -> str:
     if not fonts_dir or not os.path.isdir(fonts_dir):
         return None
-    for fname in sorted(os.listdir(fonts_dir)):
-        if fname.lower().endswith((".ttf", ".otf")):
-            return os.path.join(fonts_dir, fname)
-    return None
+    candidates = [f for f in sorted(os.listdir(fonts_dir)) if f.lower().endswith((".ttf", ".otf"))]
+    if not candidates:
+        return None
+    if preferred_name:
+        for fname in candidates:
+            if preferred_name.lower().replace(" ", "") in fname.lower().replace(" ", "").replace("-", "").replace("_", ""):
+                return os.path.join(fonts_dir, fname)
+        log("WARN", f"No font file matching '{preferred_name}' found in {fonts_dir}, falling back to '{candidates[0]}'.")
+    return os.path.join(fonts_dir, candidates[0])
 
 def escape_drawtext(text: str) -> str:
     # ffmpeg drawtext 'text' param needs these escaped
@@ -249,7 +254,8 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
         chain = "[1:v]crop=ih*(9/16):ih,scale=1080:1920"
 
     if hook_text:
-        font_file = find_font_file(fonts_dir)
+        font_file = find_font_file(fonts_dir, preferred_name=FONT_NAME)
+        log("INFO", f"Hook text using font file: {font_file}")
         wrapped_text = wrap_hook_text(hook_text)
         box_y = 60
         box_padding = 24
@@ -258,13 +264,11 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
         drawtext_parts = [
             f"text='{escaped_text}'",
             "fontcolor=black",
-            "fontsize=60",
+            "fontsize=70",
             "line_spacing=10",
             "box=1",
             "boxcolor=white@1.0",
             f"boxborderw={box_padding}",
-            "borderw=1",
-            "bordercolor=black",
             "x=(w-text_w)/2",
             f"y={box_y}",
         ]
