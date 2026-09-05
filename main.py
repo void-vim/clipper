@@ -70,14 +70,27 @@ def find_best_moment(transcript_data: list) -> tuple:
     for item in transcript_data:
         formatted_transcript += f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
 
-    prompt = f"""You are a precise JSON-only assistant. Your ONLY output must be a single JSON object. No markdown. No explanations. No extra text.
+    prompt = f"""You are a viral clips editor for a comedy/interview podcast channel similar to iShowSpeed, Fousey, or Adin Ross style content.
 
-The JSON must have exactly two keys: "start_time" (float) and "end_time" (float) in seconds. Pick the most engaging continuous segment from this transcript (20-59 seconds ideal).
+Analyze the transcript below and identify ONE single continuous segment (20-59 seconds) that is the MOST likely to go viral as a short-form clip (TikTok/Reels/Shorts).
+
+Prioritize segments with:
+- A shocking, absurd, or unhinged claim/statement
+- Rapid back-and-forth arguing or roasting
+- A punchline or "gotcha" moment
+- Someone getting visibly upset, defensive, or flustered
+- A quotable one-liner that stands alone without context
+- Escalating tension that peaks
+
+AVOID segments that:
+- Require prior context to understand
+- Are mostly explanation/rambling without a clear peak
+- Are sponsor reads or ads
+
+Respond STRICTLY in JSON format with two keys: "start_time" and "end_time" (float numbers in seconds). No markdown, no explanation, no extra text.
 
 Transcript:
 {formatted_transcript}
-
-Output only:{{"start_time": 123.4, "end_time": 456.7}}
 """
 
     payload = {
@@ -131,7 +144,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Karaoke,{FONT_NAME},60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
+Style: Karaoke,{FONT_NAME},70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -221,10 +234,11 @@ def parse_args():
     p.add_argument("background_video", help="Path to background gameplay video")
     p.add_argument("--transcript", help="Path to existing transcript text file to skip transcription", default=None)
     p.add_argument("--test", type=float, help="Skip Ollama and render first N seconds directly", default=None)
+    p.add_argument("--clip", type=str, help='Manually specify clip range as "start end" in seconds, e.g. --clip "155.16 188.46" (skips Ollama)', default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
     return p.parse_args()
 
-def load_transcript_file(path: str, test: float = None) -> list:
+def load_transcript_file(path: str, test_duration: float = None) -> list:
     transcript = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -234,7 +248,7 @@ def load_transcript_file(path: str, test: float = None) -> list:
             try:
                 time_part, text = line.split("] ", 1)
                 start_str, end_str = time_part[1:].split(" - ")
-                if test is not None and float(start_str) > test:
+                if test_duration is not None and float(start_str) > test_duration:
                     break
                 transcript.append({
                     "start": float(start_str),
@@ -261,17 +275,37 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_short.mp4")
-    temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}_subtitle.ass")
-    transcript_file = args.transcript or os.path.join(OUTPUT_DIR, f"{base_name}_transcript.txt")
-    word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}_words.json")
+    output_clip = os.path.join(OUTPUT_DIR, f"{base_name}.mp4")
+    temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}.ass")
+    transcript_file = args.transcript or os.path.join(OUTPUT_DIR, f"{base_name}.txt")
+    word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}.json")
 
     try:
-        test = args.test
+        test_duration = args.test
+        manual_start = None
+        manual_end = None
+
+        if args.clip is not None:
+            parts = args.clip.split()
+            if len(parts) != 2:
+                log("ERROR", f'--clip must be "start end", e.g. --clip "155.16 188.46". Got: {args.clip!r}')
+                sys.exit(1)
+            try:
+                manual_start = float(parts[0])
+                manual_end = float(parts[1])
+            except ValueError:
+                log("ERROR", f'--clip values must be numbers, e.g. --clip "155.16 188.46". Got: {args.clip!r}')
+                sys.exit(1)
+            if manual_end <= manual_start:
+                log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
+                sys.exit(1)
+
+        # manual range may fall anywhere in the video, so don't truncate transcript loading/transcribing to test_duration
+        load_max_duration = test_duration if manual_start is None else None
 
         if args.transcript:
             log("INFO", f"Loading existing transcript from: {args.transcript}")
-            transcript = load_transcript_file(args.transcript, test)
+            transcript = load_transcript_file(args.transcript, load_max_duration)
             if os.path.exists(word_transcript_file):
                 with open(word_transcript_file, "r", encoding="utf-8") as f:
                     word_data = json.load(f)
@@ -280,7 +314,7 @@ def main():
                 sys.exit(1)
             log("INFO", f"Loaded {len(transcript)} transcript segments, {len(word_data)} words.")
         else:
-            transcript, word_data = transcribe_video(input_video, max_duration=test)
+            transcript, word_data = transcribe_video(input_video, max_duration=load_max_duration)
             with open(transcript_file, "w", encoding="utf-8") as f:
                 for item in transcript:
                     f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")
@@ -288,11 +322,16 @@ def main():
                 json.dump(word_data, f)
             log("INFO", f"Full transcript saved to: {transcript_file}")
 
-        if test is not None:
-            log("INFO", f"Test mode: rendering first {test}s without Ollama")
+        if manual_start is not None:
+            log("INFO", f"Manual mode: rendering {manual_start}s to {manual_end}s without Ollama")
+            start_time = manual_start
+            end_time = manual_end
+            duration = end_time - start_time
+        elif test_duration is not None:
+            log("INFO", f"Test mode: rendering first {test_duration}s without Ollama")
             start_time = 0.0
-            end_time = test
-            duration = test
+            end_time = test_duration
+            duration = test_duration
         else:
             start_time, end_time = find_best_moment(transcript)
             duration = end_time - start_time
