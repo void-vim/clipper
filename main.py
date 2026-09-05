@@ -10,6 +10,7 @@ from faster_whisper import WhisperModel
 WHISPER_MODEL = "medium"
 DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 4  # 3-4 words visible at once
+HOOK_FONTSIZE = 80
 FONT_NAME = "Coolvetica"  # must match font's internal name, not filename
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input", "font")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
@@ -33,26 +34,10 @@ def escape_filter_path(path: str) -> str:
     path = path.replace(":", "\\:")
     return path
 
-def find_font_file(fonts_dir: str, preferred_name: str = None) -> str:
-    if not fonts_dir or not os.path.isdir(fonts_dir):
-        return None
-    candidates = [f for f in sorted(os.listdir(fonts_dir)) if f.lower().endswith((".ttf", ".otf"))]
-    if not candidates:
-        return None
-    if preferred_name:
-        for fname in candidates:
-            if preferred_name.lower().replace(" ", "") in fname.lower().replace(" ", "").replace("-", "").replace("_", ""):
-                return os.path.join(fonts_dir, fname)
-        log("WARN", f"No font file matching '{preferred_name}' found in {fonts_dir}, falling back to '{candidates[0]}'.")
-    return os.path.join(fonts_dir, candidates[0])
-
-def escape_drawtext(text: str) -> str:
-    # ffmpeg drawtext 'text' param needs these escaped
-    text = text.replace("\\", "\\\\")
-    text = text.replace(":", "\\:")
-    text = text.replace("'", "\u2019")  # curly apostrophe avoids quote-escaping headaches
-    text = text.replace("%", "\\%")
-    return text
+def sanitize_filename(text: str) -> str:
+    text = text.strip().replace(" ", "-")
+    allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+    return "".join(c for c in text if c in allowed)
 
 def wrap_hook_text(text: str, max_chars_per_line: int = 22) -> str:
     if len(text) <= max_chars_per_line:
@@ -96,12 +81,14 @@ def transcribe_video(video_path: str, max_duration: float = None) -> tuple:
     log("INFO", f"Transcribed {len(transcript_data)} segments, {len(word_data)} words.")
     return transcript_data, word_data
 
-def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str):
+def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str, hook_text: str = None):
     log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
 
     words_in_range = [
         w for w in word_data if w["end"] > start_time and w["start"] < end_time
     ]
+
+    duration = end_time - start_time
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -113,12 +100,47 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{FONT_NAME},70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
+Style: HookBox,{FONT_NAME},70,&HFFFFFF,&HFFFFFF,&HFFFFFF,&HFFFFFF,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: HookText,{FONT_NAME},{HOOK_FONTSIZE},&H00000000,&H00000000,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,0,0,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
     events = []
+
+    if hook_text:
+        hook_end = format_ass_timestamp(duration)
+        wrapped = wrap_hook_text(hook_text)
+        lines = wrapped.split("\n")
+        line_count = len(lines)
+        fontsize = HOOK_FONTSIZE
+        char_width_ratio = 0.56  # rough avg glyph width factor for a condensed display font
+        longest_line = max(lines, key=len)
+        text_w_est = len(longest_line) * fontsize * char_width_ratio
+        padding_x = 50
+        padding_y = 45
+        box_w = min(1080 - 80, text_w_est + padding_x * 2)
+        line_height = fontsize * 1.4
+        box_h = line_height * line_count + padding_y * 2
+        box_x = (1080 - box_w) / 2
+        box_y = 60
+
+        # box drawn via ASS vector drawing, layer 0 (under text) - guaranteed to render regardless of BorderStyle support
+        box_path = f"m 0 0 l {box_w:.0f} 0 l {box_w:.0f} {box_h:.0f} l 0 {box_h:.0f}"
+        events.append(
+            f"Dialogue: 0,0:00:00.00,{hook_end},HookBox,,0,0,0,,"
+            f"{{\\an7\\pos({box_x:.0f},{box_y:.0f})\\p1}}{box_path}{{\\p0}}"
+        )
+
+        # text drawn on top, layer 1
+        ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
+        text_x = 1080 / 2
+        text_y = box_y + padding_y
+        events.append(
+            f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
+            f"{{\\an8\\pos({text_x:.0f},{text_y:.0f})}}{ass_text}"
+        )
 
     for i in range(0, len(words_in_range), WORDS_PER_CHUNK):
         chunk = words_in_range[i:i + WORDS_PER_CHUNK]
@@ -149,7 +171,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.write("\n".join(events))
         f.write("\n")
 
-def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, ass_file: str, out_file: str, fonts_dir: str = None, hook_text: str = None):
+def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, ass_file: str, out_file: str, fonts_dir: str = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
     if ass_file:
@@ -163,31 +185,6 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
             chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}"
     else:
         chain = "[1:v]crop=ih*(9/16):ih,scale=1080:1920"
-
-    if hook_text:
-        font_file = find_font_file(fonts_dir, preferred_name=FONT_NAME)
-        log("INFO", f"Hook text using font file: {font_file}")
-        wrapped_text = wrap_hook_text(hook_text)
-        box_y = 60
-        box_padding = 24
-
-        escaped_text = escape_drawtext(wrapped_text)
-        drawtext_parts = [
-            f"text='{escaped_text}'",
-            "fontcolor=black",
-            "fontsize=70",
-            "line_spacing=10",
-            "box=1",
-            "boxcolor=white@1.0",
-            f"boxborderw={box_padding}",
-            "x=(w-text_w)/2",
-            f"y={box_y}",
-        ]
-        if font_file:
-            drawtext_parts.insert(0, f"fontfile={escape_filter_path(font_file)}")
-        else:
-            log("WARN", "No .ttf/.otf font found in fonts_dir for hook text, using ffmpeg default font.")
-        chain += ",drawtext=" + ":".join(drawtext_parts)
 
     filter_complex = chain + "[v]"
 
@@ -228,7 +225,7 @@ def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast + background video (fully offline).")
     p.add_argument("input_video", help="Path to source podcast/video file")
     p.add_argument("background_video", nargs="?", default=None, help="Path to background gameplay video (only needed when rendering a clip)")
-    p.add_argument("--transcript", help="Path to existing transcript text file to skip transcription", default=None)
+    p.add_argument("--transcript", nargs="?", const=True, default=None, help="Reuse existing transcript. No value = auto-detect output/{video_name}.txt, or pass an explicit path.")
     p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
@@ -278,7 +275,9 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    transcript_file = args.transcript or os.path.join(OUTPUT_DIR, f"{base_name}.txt")
+    default_transcript_path = os.path.join(OUTPUT_DIR, f"{base_name}.txt")
+    transcript_file = args.transcript if isinstance(args.transcript, str) else default_transcript_path
+    load_existing_transcript = args.transcript is not None
     word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}.json")
 
     try:
@@ -304,9 +303,12 @@ def main():
         # manual range may fall anywhere in the video, so don't truncate transcript loading/transcribing to test_duration
         load_max_duration = test_duration if manual_start is None else None
 
-        if args.transcript:
-            log("INFO", f"Loading existing transcript from: {args.transcript}")
-            transcript = load_transcript_file(args.transcript, load_max_duration)
+        if load_existing_transcript:
+            if not os.path.exists(transcript_file):
+                log("ERROR", f"Transcript file '{transcript_file}' not found. Run without --transcript once to generate it.")
+                sys.exit(1)
+            log("INFO", f"Loading existing transcript from: {transcript_file}")
+            transcript = load_transcript_file(transcript_file, load_max_duration)
             if os.path.exists(word_transcript_file):
                 with open(word_transcript_file, "r", encoding="utf-8") as f:
                     word_data = json.load(f)
@@ -339,12 +341,18 @@ def main():
             duration = test_duration
 
         hook_text = args.hook if args.hook else None
+        clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
 
-        clip_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
-        output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.mp4")
-        temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.ass")
+        sanitized_hook = sanitize_filename(hook_text) if hook_text else ""
+        if sanitized_hook:
+            output_name = sanitized_hook
+        else:
+            output_name = f"{base_name}_{clip_range_suffix}"
 
-        create_ass_file(word_data, start_time, end_time, temp_ass_file)
+        output_clip = os.path.join(OUTPUT_DIR, f"{output_name}.mp4")
+        temp_ass_file = os.path.join(OUTPUT_DIR, f"{output_name}.ass")
+
+        create_ass_file(word_data, start_time, end_time, temp_ass_file, hook_text=hook_text)
 
         # sanity check: confirm ass file actually has dialogue events
         with open(temp_ass_file, "r", encoding="utf-8") as f:
@@ -354,7 +362,7 @@ def main():
         if event_count == 0:
             log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
 
-        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir, hook_text=hook_text)
+        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir)
 
         if not DEBUG:
             try:
