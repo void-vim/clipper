@@ -8,6 +8,7 @@ from datetime import timedelta
 from faster_whisper import WhisperModel
 
 WHISPER_MODEL = "medium"
+DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 4  # 3-4 words visible at once
 FONT_NAME = "Coolvetica"  # must match font's internal name, not filename
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input", "font")
@@ -354,6 +355,13 @@ def main():
             log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
 
         execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir, hook_text=hook_text)
+
+        if not DEBUG:
+            try:
+                os.remove(temp_ass_file)
+                log("INFO", f"Removed temp subtitle file: {temp_ass_file}")
+            except OSError as e:
+                log("WARN", f"Could not remove temp subtitle file '{temp_ass_file}': {e}")
 
         log("INFO", f"Video processing completed successfully: {output_clip}")
     except Exception as err:
