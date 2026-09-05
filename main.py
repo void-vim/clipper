@@ -70,7 +70,7 @@ def find_best_moment(transcript_data: list) -> tuple:
     for item in transcript_data:
         formatted_transcript += f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
 
-    prompt = f"""You are a viral clips editor for a comedy/interview podcast channel similar to iShowSpeed, Fousey, or Adin Ross style content.
+    prompt = f"""You are a viral clips editor for a comedy/interview podcast channel similar to CONO or Matan Even style content.
 
 Analyze the transcript below and identify ONE single continuous segment (20-59 seconds) that is the MOST likely to go viral as a short-form clip (TikTok/Reels/Shorts).
 
@@ -118,15 +118,29 @@ Transcript:
 
     log("DEBUG", f"Raw Ollama response: {raw_content!r}")
 
-    match = re.search(r"\{.*?\}", raw_content, re.DOTALL)
+    match = re.search(r"\[.*\]", raw_content, re.DOTALL)
     if not match:
-        raise ValueError(f"No JSON object found in Ollama response: {raw_content!r}")
+        raise ValueError(f"No JSON array found in Ollama response: {raw_content!r}")
 
     result = json.loads(match.group(0))
-    if "start_time" not in result or "end_time" not in result:
-        raise ValueError(f"Unexpected JSON keys from Ollama: {result}")
-    log("INFO", f"Highlight segment identified: {result['start_time']}s to {result['end_time']}s")
-    return float(result["start_time"]), float(result["end_time"])
+    if not isinstance(result, list) or len(result) == 0:
+        raise ValueError(f"Expected non-empty JSON array from Ollama: {result}")
+
+    segments = []
+    for item in result:
+        if "start_time" not in item or "end_time" not in item:
+            log("WARN", f"Skipping malformed segment (missing keys): {item}")
+            continue
+        segments.append((float(item["start_time"]), float(item["end_time"])))
+
+    if not segments:
+        raise ValueError(f"No valid segments parsed from Ollama response: {result}")
+
+    log("INFO", f"Identified {len(segments)} candidate segment(s):")
+    for s, e in segments:
+        log("INFO", f"  {s:.2f}s - {e:.2f}s")
+
+    return segments
 
 def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str):
     log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
@@ -275,8 +289,6 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    output_clip = os.path.join(OUTPUT_DIR, f"{base_name}.mp4")
-    temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}.ass")
     transcript_file = args.transcript or os.path.join(OUTPUT_DIR, f"{base_name}.txt")
     word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}.json")
 
@@ -333,8 +345,29 @@ def main():
             end_time = test_duration
             duration = test_duration
         else:
-            start_time, end_time = find_best_moment(transcript)
+            candidates = find_best_moment(transcript)
+            if len(candidates) == 1:
+                start_time, end_time = candidates[0]
+            else:
+                print("\nMultiple candidate segments found:")
+                for idx, (s, e) in enumerate(candidates, start=1):
+                    print(f"  [{idx}] {s:.2f}s - {e:.2f}s ({e - s:.1f}s)")
+                choice = input(f"Pick segment number [1-{len(candidates)}] (default 1): ").strip()
+                if not choice:
+                    choice = "1"
+                try:
+                    idx = int(choice)
+                    if not (1 <= idx <= len(candidates)):
+                        raise ValueError
+                except ValueError:
+                    log("WARN", f"Invalid choice '{choice}', defaulting to [1].")
+                    idx = 1
+                start_time, end_time = candidates[idx - 1]
             duration = end_time - start_time
+
+        clip_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
+        output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.mp4")
+        temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.ass")
 
         create_ass_file(word_data, start_time, end_time, temp_ass_file)
 
