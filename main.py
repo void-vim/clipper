@@ -193,6 +193,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
         "-ss", str(start),
         "-t", str(duration),
         "-i", input_vid,
+        "-stream_loop", "-1",
         "-ss", "0",
         "-t", str(duration),
         "-i", bg_vid,
