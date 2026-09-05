@@ -2,41 +2,66 @@
 import os
 import sys
 import json
+import re
 import argparse
 import subprocess
 import urllib.request
 from datetime import timedelta
 from faster_whisper import WhisperModel
 
-WHISPER_MODEL = "base"
+WHISPER_MODEL = "medium"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "llama3.1"
+OLLAMA_MODEL = "llama3.1:8b"
+WORDS_PER_CHUNK = 4  # 3-4 words visible at once
+FONT_NAME = "Coolvetica"  # must match font's internal name, not filename
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input", "font")
+OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
 
 def log(level: str, message: str):
     print(f"[{level.upper()}] {message}")
 
-def format_timestamp(seconds: float) -> str:
-    td = timedelta(seconds=seconds)
-    total_seconds = int(td.total_seconds())
-    hours, remainder = divmod(total_seconds, 3600)
-    minutes, seconds_rem = divmod(remainder, 60)
-    milliseconds = int((seconds - int(seconds)) * 1000)
-    return f"{hours:02d}:{minutes:02d}:{seconds_rem:02d},{milliseconds:03d}"
+def format_ass_timestamp(seconds: float) -> str:
+    seconds = max(0.0, seconds)
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = seconds % 60
+    return f"{hours}:{minutes:02d}:{secs:05.2f}"
 
-def transcribe_video(video_path: str) -> list:
+def escape_ass_text(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+
+def escape_filter_path(path: str) -> str:
+    # ffmpeg filtergraph syntax needs colons/backslashes escaped
+    path = path.replace("\\", "/")
+    path = path.replace(":", "\\:")
+    return path
+
+def transcribe_video(video_path: str, max_duration: float = None) -> tuple:
     log("INFO", f"Starting local transcription using Whisper model '{WHISPER_MODEL}'...")
     model = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(video_path, beam_size=5)
+    segments, _ = model.transcribe(video_path, beam_size=5, word_timestamps=True)
 
     transcript_data = []
+    word_data = []
     for segment in segments:
+        if max_duration is not None and segment.start > max_duration:
+            break
         transcript_data.append({
             "start": segment.start,
             "end": segment.end,
             "text": segment.text.strip()
         })
-    log("INFO", f"Transcribed {len(transcript_data)} segments.")
-    return transcript_data
+        if segment.words:
+            for w in segment.words:
+                if max_duration is not None and w.start > max_duration:
+                    break
+                word_data.append({
+                    "start": w.start,
+                    "end": w.end,
+                    "text": w.word.strip()
+                })
+    log("INFO", f"Transcribed {len(transcript_data)} segments, {len(word_data)} words.")
+    return transcript_data, word_data
 
 def find_best_moment(transcript_data: list) -> tuple:
     log("INFO", f"Sending formatted transcript to local Ollama model '{OLLAMA_MODEL}'...")
@@ -45,19 +70,20 @@ def find_best_moment(transcript_data: list) -> tuple:
     for item in transcript_data:
         formatted_transcript += f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
 
-    prompt = f"""Analyze the following transcript from a video/podcast episode and identify ONE single continuous segment 
-that is the most hilarious, funny, surprising, or engaging hook (ideal length between 20 to 59 seconds).
+    prompt = f"""You are a precise JSON-only assistant. Your ONLY output must be a single JSON object. No markdown. No explanations. No extra text.
 
-Respond STRICTLY in JSON format with two keys: "start_time" and "end_time" (float numbers representing seconds). Do not include any markdown syntax, explanation, or text outside of raw JSON.
+The JSON must have exactly two keys: "start_time" (float) and "end_time" (float) in seconds. Pick the most engaging continuous segment from this transcript (20-59 seconds ideal).
 
 Transcript:
-{formatted_transcript}"""
+{formatted_transcript}
+
+Output only:{{"start_time": 123.4, "end_time": 456.7}}
+"""
 
     payload = {
         "model": OLLAMA_MODEL,
         "prompt": prompt,
-        "stream": False,
-        "format": "json"
+        "stream": False
     }
 
     req = urllib.request.Request(
@@ -77,28 +103,84 @@ Transcript:
     if raw_content.startswith("```"):
         raw_content = raw_content.replace("```json", "").replace("```", "").strip()
 
-    result = json.loads(raw_content)
+    log("DEBUG", f"Raw Ollama response: {raw_content!r}")
+
+    match = re.search(r"\{.*?\}", raw_content, re.DOTALL)
+    if not match:
+        raise ValueError(f"No JSON object found in Ollama response: {raw_content!r}")
+
+    result = json.loads(match.group(0))
+    if "start_time" not in result or "end_time" not in result:
+        raise ValueError(f"Unexpected JSON keys from Ollama: {result}")
     log("INFO", f"Highlight segment identified: {result['start_time']}s to {result['end_time']}s")
     return float(result["start_time"]), float(result["end_time"])
 
-def create_srt_file(transcript_data: list, start_time: float, end_time: float, srt_path: str):
-    log("INFO", f"Writing temporary SRT file to: {srt_path}")
-    sub_index = 1
-    with open(srt_path, "w", encoding="utf-8") as f:
-        for item in transcript_data:
-            if item["end"] > start_time and item["start"] < end_time:
-                relative_start = max(0.0, item["start"] - start_time)
-                relative_end = min(end_time - start_time, item["end"] - start_time)
+def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str):
+    log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
 
-                f.write(f"{sub_index}\n")
-                f.write(f"{format_timestamp(relative_start)} --> {format_timestamp(relative_end)}\n")
-                f.write(f"{item['text']}\n\n")
-                sub_index += 1
+    words_in_range = [
+        w for w in word_data if w["end"] > start_time and w["start"] < end_time
+    ]
 
-def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, srt_file: str, out_file: str):
+    header = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Karaoke,{FONT_NAME},60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+    events = []
+    for i in range(0, len(words_in_range), WORDS_PER_CHUNK):
+        chunk = words_in_range[i:i + WORDS_PER_CHUNK]
+        if not chunk:
+            continue
+        for j, active_word in enumerate(chunk):
+            rel_start = max(0.0, active_word["start"] - start_time)
+            next_start = chunk[j + 1]["start"] if j + 1 < len(chunk) else active_word["end"]
+            rel_end = max(rel_start, min(end_time - start_time, next_start - start_time))
+
+            parts = []
+            for k, w in enumerate(chunk):
+                word_text = escape_ass_text(w["text"])
+                if k == j:
+                    # active word: yellow, bigger, bold (already bold at style level)
+                    parts.append(f"{{\\c&H0000FFFF&\\fs72}}{word_text}{{\\r}}")
+                else:
+                    parts.append(word_text)
+            line_text = " ".join(parts)
+
+            events.append(
+                f"Dialogue: 0,{format_ass_timestamp(rel_start)},{format_ass_timestamp(rel_end)},"
+                f"Karaoke,,0,0,0,,{line_text}"
+            )
+
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write(header)
+        f.write("\n".join(events))
+        f.write("\n")
+
+def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, ass_file: str, out_file: str, fonts_dir: str = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
-    subtitle_filter = f"subtitles={srt_file}:force_style='Alignment=10,FontSize=20,PrimaryColour=&H00FFFF&,Outline=2'"
+    if ass_file:
+        escaped_ass = escape_filter_path(ass_file)
+        if fonts_dir and os.path.isdir(fonts_dir):
+            escaped_fonts_dir = escape_filter_path(fonts_dir)
+            filter_complex = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}:fontsdir={escaped_fonts_dir}[v]"
+        else:
+            if fonts_dir:
+                log("WARN", f"fonts_dir '{fonts_dir}' not found, falling back to system fonts.")
+            filter_complex = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}[v]"
+    else:
+        filter_complex = "[1:v]crop=ih*(9/16):ih,scale=1080:1920[v]"
 
     cmd = [
         "ffmpeg", "-y",
@@ -109,7 +191,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, s
         "-t", str(duration),
         "-i", bg_vid,
         "-filter_complex",
-        f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,{subtitle_filter}[v]",
+        filter_complex,
         "-map", "[v]",
         "-map", "0:a",
         "-c:v", "libx264",
@@ -119,13 +201,49 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, s
     ]
 
     log("DEBUG", f"FFmpeg command: {' '.join(cmd)}")
-    subprocess.run(cmd, check=True)
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        log("ERROR", f"FFmpeg failed with exit code {result.returncode}")
+        log("ERROR", result.stderr[-3000:])
+        raise RuntimeError("FFmpeg render failed")
+    else:
+        # ffmpeg prints diagnostic info (incl font warnings) to stderr even on success
+        stderr_lower = result.stderr.lower()
+        if "fontselect" in stderr_lower or "glyph not found" in stderr_lower or "cannot find font" in stderr_lower:
+            log("WARN", "FFmpeg reported possible font issues - check stderr:")
+            for line in result.stderr.splitlines():
+                if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
+                    log("WARN", line)
 
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast + background video (fully offline).")
     p.add_argument("input_video", help="Path to source podcast/video file")
     p.add_argument("background_video", help="Path to background gameplay video")
+    p.add_argument("--transcript", help="Path to existing transcript text file to skip transcription", default=None)
+    p.add_argument("--test-duration", type=float, help="Skip Ollama and render first N seconds directly", default=None)
+    p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
     return p.parse_args()
+
+def load_transcript_file(path: str, test_duration: float = None) -> list:
+    transcript = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or not line.startswith("["):
+                continue
+            try:
+                time_part, text = line.split("] ", 1)
+                start_str, end_str = time_part[1:].split(" - ")
+                if test_duration is not None and float(start_str) > test_duration:
+                    break
+                transcript.append({
+                    "start": float(start_str),
+                    "end": float(end_str),
+                    "text": text
+                })
+            except ValueError:
+                continue
+    return transcript
 
 def main():
     args = parse_args()
@@ -140,17 +258,56 @@ def main():
         log("ERROR", f"Background file '{background_video}' not found.")
         sys.exit(1)
 
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    output_clip = f"{base_name}_short.mp4"
-    temp_srt_file = f"{base_name}_subtitle.srt"
+    output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_short.mp4")
+    temp_ass_file = os.path.join(OUTPUT_DIR, f"{base_name}_subtitle.ass")
+    transcript_file = args.transcript or os.path.join(OUTPUT_DIR, f"{base_name}_transcript.txt")
+    word_transcript_file = os.path.join(OUTPUT_DIR, f"{base_name}_words.json")
 
     try:
-        transcript = transcribe_video(input_video)
-        start_time, end_time = find_best_moment(transcript)
-        duration = end_time - start_time
+        test_duration = args.test_duration
 
-        create_srt_file(transcript, start_time, end_time, temp_srt_file)
-        execute_ffmpeg(input_video, background_video, start_time, duration, temp_srt_file, output_clip)
+        if args.transcript:
+            log("INFO", f"Loading existing transcript from: {args.transcript}")
+            transcript = load_transcript_file(args.transcript, test_duration)
+            if os.path.exists(word_transcript_file):
+                with open(word_transcript_file, "r", encoding="utf-8") as f:
+                    word_data = json.load(f)
+            else:
+                log("ERROR", f"Word-level file '{word_transcript_file}' not found. Re-run without --transcript once to generate it.")
+                sys.exit(1)
+            log("INFO", f"Loaded {len(transcript)} transcript segments, {len(word_data)} words.")
+        else:
+            transcript, word_data = transcribe_video(input_video, max_duration=test_duration)
+            with open(transcript_file, "w", encoding="utf-8") as f:
+                for item in transcript:
+                    f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")
+            with open(word_transcript_file, "w", encoding="utf-8") as f:
+                json.dump(word_data, f)
+            log("INFO", f"Full transcript saved to: {transcript_file}")
+
+        if test_duration is not None:
+            log("INFO", f"Test mode: rendering first {test_duration}s without Ollama")
+            start_time = 0.0
+            end_time = test_duration
+            duration = test_duration
+        else:
+            start_time, end_time = find_best_moment(transcript)
+            duration = end_time - start_time
+
+        create_ass_file(word_data, start_time, end_time, temp_ass_file)
+
+        # sanity check: confirm ass file actually has dialogue events
+        with open(temp_ass_file, "r", encoding="utf-8") as f:
+            ass_content = f.read()
+        event_count = ass_content.count("Dialogue:")
+        log("INFO", f"ASS file contains {event_count} dialogue events.")
+        if event_count == 0:
+            log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
+
+        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir)
 
         log("INFO", f"Video processing completed successfully: {output_clip}")
     except Exception as err:
