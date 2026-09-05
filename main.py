@@ -244,6 +244,7 @@ def parse_args():
     p.add_argument("--transcript", nargs="?", const=True, default=None, help="Reuse existing transcript. No value = auto-detect output/{video_name}.txt, or pass an explicit path.")
     p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
+    p.add_argument("--batch", nargs="?", const="batch.json", default=None, help='Path to JSON file with an array of {"start_time","end_time","hook"} objects. No value = look up ./batch.json')
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     return p.parse_args()
@@ -269,6 +270,40 @@ def load_transcript_file(path: str, test_duration: float = None) -> list:
                 continue
     return transcript
 
+def render_single_clip(input_video, background_video, base_name, word_data, start_time, end_time, hook_text, font_dir):
+    duration = end_time - start_time
+    clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
+
+    sanitized_hook = sanitize_filename(hook_text) if hook_text else ""
+    if sanitized_hook:
+        output_name = sanitized_hook
+    else:
+        output_name = f"{base_name}_{clip_range_suffix}"
+
+    output_clip = os.path.join(OUTPUT_DIR, f"{output_name}.mp4")
+    temp_ass_file = os.path.join(OUTPUT_DIR, f"{output_name}.ass")
+
+    create_ass_file(word_data, start_time, end_time, temp_ass_file, hook_text=hook_text)
+
+    with open(temp_ass_file, "r", encoding="utf-8") as f:
+        ass_content = f.read()
+    event_count = ass_content.count("Dialogue:")
+    log("INFO", f"ASS file contains {event_count} dialogue events.")
+    if event_count == 0:
+        log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
+
+    execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=font_dir)
+
+    if not DEBUG:
+        try:
+            os.remove(temp_ass_file)
+            log("INFO", f"Removed temp subtitle file: {temp_ass_file}")
+        except OSError as e:
+            log("WARN", f"Could not remove temp subtitle file '{temp_ass_file}': {e}")
+
+    log("INFO", f"Video processing completed successfully: {output_clip}")
+    return output_clip
+
 def main():
     args = parse_args()
     input_video = args.input_video
@@ -278,11 +313,36 @@ def main():
         log("ERROR", f"Input file '{input_video}' not found.")
         sys.exit(1)
 
-    render_mode = args.clip is not None or args.test is not None
+    render_mode = args.clip is not None or args.test is not None or args.batch is not None
+
+    batch_clips = None
+    if args.batch is not None:
+        if not os.path.exists(args.batch):
+            log("ERROR", f"Batch JSON file '{args.batch}' not found.")
+            sys.exit(1)
+        with open(args.batch, "r", encoding="utf-8") as f:
+            batch_data = json.load(f)
+        if not isinstance(batch_data, list) or len(batch_data) == 0:
+            log("ERROR", f"Batch JSON must be a non-empty array. Got: {type(batch_data)}")
+            sys.exit(1)
+        batch_clips = []
+        for item in batch_data:
+            if "start_time" not in item or "end_time" not in item:
+                log("WARN", f"Skipping malformed batch entry (missing keys): {item}")
+                continue
+            batch_clips.append((
+                float(item["start_time"]),
+                float(item["end_time"]),
+                item.get("hook", "").strip() or None
+            ))
+        if not batch_clips:
+            log("ERROR", "No valid entries found in batch JSON.")
+            sys.exit(1)
+        log("INFO", f"Loaded {len(batch_clips)} clip(s) from batch file: {args.batch}")
 
     if render_mode:
         if not background_video:
-            log("ERROR", "background_video is required when using --clip or --test.")
+            log("ERROR", "background_video is required when using --clip, --test, or --batch.")
             sys.exit(1)
         if not os.path.exists(background_video):
             log("ERROR", f"Background file '{background_video}' not found.")
@@ -316,8 +376,8 @@ def main():
                 log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
                 sys.exit(1)
 
-        # manual range may fall anywhere in the video, so don't truncate transcript loading/transcribing to test_duration
-        load_max_duration = test_duration if manual_start is None else None
+        # manual/batch ranges may fall anywhere in the video, so don't truncate transcript loading/transcribing to test_duration
+        load_max_duration = test_duration if (manual_start is None and batch_clips is None) else None
 
         if load_existing_transcript:
             if not os.path.exists(transcript_file):
@@ -342,52 +402,30 @@ def main():
             log("INFO", f"Full transcript saved to: {transcript_file}")
 
         if not render_mode:
-            log("INFO", "Transcribe-only run complete (no --clip or --test given).")
+            log("INFO", "Transcribe-only run complete (no --clip, --test, or --batch given).")
+            return
+
+        if batch_clips is not None:
+            log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
+            outputs = []
+            for i, (s, e, h) in enumerate(batch_clips, start=1):
+                log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
+                out = render_single_clip(input_video, background_video, base_name, word_data, s, e, h, args.font_dir)
+                outputs.append(out)
+            log("INFO", f"Batch complete. {len(outputs)} clip(s) rendered.")
             return
 
         if manual_start is not None:
             log("INFO", f"Rendering clip {manual_start}s to {manual_end}s")
             start_time = manual_start
             end_time = manual_end
-            duration = end_time - start_time
         else:
             log("INFO", f"Test mode: rendering first {test_duration}s")
             start_time = 0.0
             end_time = test_duration
-            duration = test_duration
 
         hook_text = args.hook if args.hook else None
-        clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
-
-        sanitized_hook = sanitize_filename(hook_text) if hook_text else ""
-        if sanitized_hook:
-            output_name = sanitized_hook
-        else:
-            output_name = f"{base_name}_{clip_range_suffix}"
-
-        output_clip = os.path.join(OUTPUT_DIR, f"{output_name}.mp4")
-        temp_ass_file = os.path.join(OUTPUT_DIR, f"{output_name}.ass")
-
-        create_ass_file(word_data, start_time, end_time, temp_ass_file, hook_text=hook_text)
-
-        # sanity check: confirm ass file actually has dialogue events
-        with open(temp_ass_file, "r", encoding="utf-8") as f:
-            ass_content = f.read()
-        event_count = ass_content.count("Dialogue:")
-        log("INFO", f"ASS file contains {event_count} dialogue events.")
-        if event_count == 0:
-            log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
-
-        execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=args.font_dir)
-
-        if not DEBUG:
-            try:
-                os.remove(temp_ass_file)
-                log("INFO", f"Removed temp subtitle file: {temp_ass_file}")
-            except OSError as e:
-                log("WARN", f"Could not remove temp subtitle file '{temp_ass_file}': {e}")
-
-        log("INFO", f"Video processing completed successfully: {output_clip}")
+        render_single_clip(input_video, background_video, base_name, word_data, start_time, end_time, hook_text, args.font_dir)
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)
