@@ -11,6 +11,7 @@ WHISPER_MODEL = "medium"
 DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 4  # 3-4 words visible at once
 HOOK_FONTSIZE = 80
+WATERMARK_TEXT = "uncookedtakes"
 FONT_NAME = "Coolvetica"  # must match font's internal name, not filename
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input", "font")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
@@ -33,6 +34,13 @@ def escape_filter_path(path: str) -> str:
     path = path.replace("\\", "/")
     path = path.replace(":", "\\:")
     return path
+
+def escape_drawtext(text: str) -> str:
+    text = text.replace("\\", "\\\\")
+    text = text.replace(":", "\\:")
+    text = text.replace("'", "\u2019")
+    text = text.replace("%", "\\%")
+    return text
 
 def sanitize_filename(text: str) -> str:
     text = text.strip().replace(" ", "-")
@@ -124,7 +132,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         line_height = fontsize * 1.4
         box_h = line_height * line_count + padding_y * 2
         box_x = (1080 - box_w) / 2
-        box_y = 60
+        box_y = 90
 
         # box drawn via ASS vector drawing, layer 0 (under text) - guaranteed to render regardless of BorderStyle support
         box_path = f"m 0 0 l {box_w:.0f} 0 l {box_w:.0f} {box_h:.0f} l 0 {box_h:.0f}"
@@ -185,6 +193,13 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
             chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}"
     else:
         chain = "[1:v]crop=ih*(9/16):ih,scale=1080:1920"
+
+    if WATERMARK_TEXT:
+        escaped_wm = escape_drawtext(WATERMARK_TEXT)
+        chain += (
+            f",drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
+            "borderw=1:bordercolor=black@0.5:x=(w-tw)/2:y=(h-th)/2+100"
+        )
 
     filter_complex = chain + "[v]"
 
