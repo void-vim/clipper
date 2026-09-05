@@ -33,6 +33,6 @@ WhisperModel("medium", device="cpu", compute_type="int8")
 print("[INFO] Whisper medium model ready.")
 PY
 
-    echo "[INFO] run: python main.py <input_video> <background_video>"
+    echo "[INFO] run: python -m clipper <input_video> <background_video>"
   '';
 }
