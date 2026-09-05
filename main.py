@@ -2,16 +2,12 @@
 import os
 import sys
 import json
-import re
 import argparse
 import subprocess
-import urllib.request
 from datetime import timedelta
 from faster_whisper import WhisperModel
 
 WHISPER_MODEL = "medium"
-OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "llama3.1:8b"
 WORDS_PER_CHUNK = 4  # 3-4 words visible at once
 FONT_NAME = "Coolvetica"  # must match font's internal name, not filename
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input", "font")
@@ -98,92 +94,6 @@ def transcribe_video(video_path: str, max_duration: float = None) -> tuple:
                 })
     log("INFO", f"Transcribed {len(transcript_data)} segments, {len(word_data)} words.")
     return transcript_data, word_data
-
-def find_best_moment(transcript_data: list) -> list:
-    log("INFO", f"Sending formatted transcript to local Ollama model '{OLLAMA_MODEL}'...")
-
-    formatted_transcript = ""
-    for item in transcript_data:
-        formatted_transcript += f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
-
-    prompt = f"""You are a viral clips editor for a comedy/interview podcast channel similar to CONO or Matan Even style content.
-
-Analyze the transcript below and identify all high-potential continuous segments (each 20-59 seconds long) that are likely to go viral as short-form clips (TikTok/Reels/Shorts). If multiple interesting moments exist, return all of them.
-
-Prioritize segments with:
-- A shocking, absurd, or unhinged claim/statement
-- Rapid back-and-forth arguing or roasting
-- A punchline or "gotcha" moment
-- Someone getting visibly upset, defensive, or flustered
-- A quotable one-liner that stands alone without context
-- Escalating tension that peaks
-
-AVOID segments that:
-- Require prior context to understand
-- Are mostly explanation/rambling without a clear peak
-- Are sponsor reads or ads
-
-Respond STRICTLY in JSON format returning a JSON array of objects, where each object contains three keys: "start_time", "end_time" (float numbers in seconds), and "hook" (a short punchy headline, max 8 words, that teases the clip and would work as an on-screen title card). No markdown, no explanation, no extra text.
-
-Example format:
-[
-  {{"start_time": 155.16, "end_time": 188.46, "hook": "He said WHAT about height boosters?"}},
-  {{"start_time": 680.00, "end_time": 718.50, "hook": "\\"I'm the f**king villain\\""}}
-]
-
-Transcript:
-{formatted_transcript}
-"""
-
-    payload = {
-        "model": OLLAMA_MODEL,
-        "prompt": prompt,
-        "stream": False
-    }
-
-    req = urllib.request.Request(
-        OLLAMA_URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}
-    )
-
-    try:
-        with urllib.request.urlopen(req) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.URLError as e:
-        log("ERROR", f"Cannot reach Ollama at {OLLAMA_URL}. Is 'ollama serve' running? ({e})")
-        raise
-
-    raw_content = body["response"].strip()
-    if raw_content.startswith("```"):
-        raw_content = raw_content.replace("```json", "").replace("```", "").strip()
-
-    log("DEBUG", f"Raw Ollama response: {raw_content!r}")
-
-    match = re.search(r"\[.*\]", raw_content, re.DOTALL)
-    if not match:
-        raise ValueError(f"No JSON array found in Ollama response: {raw_content!r}")
-
-    result = json.loads(match.group(0))
-    if not isinstance(result, list) or len(result) == 0:
-        raise ValueError(f"Expected non-empty JSON array from Ollama: {result}")
-
-    segments = []
-    for item in result:
-        if "start_time" not in item or "end_time" not in item:
-            log("WARN", f"Skipping malformed segment (missing keys): {item}")
-            continue
-        hook = item.get("hook", "").strip()
-        segments.append((float(item["start_time"]), float(item["end_time"]), hook))
-
-    if not segments:
-        raise ValueError(f"No valid segments parsed from Ollama response: {result}")
-
-    log("INFO", f"Identified {len(segments)} candidate segment(s):")
-    for s, e, h in segments:
-        log("INFO", f"  {s:.2f}s - {e:.2f}s  hook: {h!r}")
-
-    return segments
 
 def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str):
     log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
@@ -316,10 +226,10 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float, a
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast + background video (fully offline).")
     p.add_argument("input_video", help="Path to source podcast/video file")
-    p.add_argument("background_video", help="Path to background gameplay video")
+    p.add_argument("background_video", nargs="?", default=None, help="Path to background gameplay video (only needed when rendering a clip)")
     p.add_argument("--transcript", help="Path to existing transcript text file to skip transcription", default=None)
-    p.add_argument("--test", type=float, help="Skip Ollama and render first N seconds directly", default=None)
-    p.add_argument("--clip", type=str, help='Manually specify clip range as "start end" in seconds, e.g. --clip "155.16 188.46" (skips Ollama)', default=None)
+    p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
+    p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)", default=FONT_DIR)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     return p.parse_args()
@@ -354,9 +264,15 @@ def main():
         log("ERROR", f"Input file '{input_video}' not found.")
         sys.exit(1)
 
-    if not os.path.exists(background_video):
-        log("ERROR", f"Background file '{background_video}' not found.")
-        sys.exit(1)
+    render_mode = args.clip is not None or args.test is not None
+
+    if render_mode:
+        if not background_video:
+            log("ERROR", "background_video is required when using --clip or --test.")
+            sys.exit(1)
+        if not os.path.exists(background_video):
+            log("ERROR", f"Background file '{background_video}' not found.")
+            sys.exit(1)
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -406,41 +322,22 @@ def main():
                 json.dump(word_data, f)
             log("INFO", f"Full transcript saved to: {transcript_file}")
 
-        generated_hook = None
+        if not render_mode:
+            log("INFO", "Transcribe-only run complete (no --clip or --test given).")
+            return
 
         if manual_start is not None:
-            log("INFO", f"Manual mode: rendering {manual_start}s to {manual_end}s without Ollama")
+            log("INFO", f"Rendering clip {manual_start}s to {manual_end}s")
             start_time = manual_start
             end_time = manual_end
             duration = end_time - start_time
-        elif test_duration is not None:
-            log("INFO", f"Test mode: rendering first {test_duration}s without Ollama")
+        else:
+            log("INFO", f"Test mode: rendering first {test_duration}s")
             start_time = 0.0
             end_time = test_duration
             duration = test_duration
-        else:
-            candidates = find_best_moment(transcript)
-            if len(candidates) == 1:
-                start_time, end_time, generated_hook = candidates[0]
-            else:
-                print("\nMultiple candidate segments found:")
-                for idx, (s, e, h) in enumerate(candidates, start=1):
-                    print(f"  [{idx}] {s:.2f}s - {e:.2f}s ({e - s:.1f}s)  hook: {h!r}")
-                choice = input(f"Pick segment number [1-{len(candidates)}] (default 1): ").strip()
-                if not choice:
-                    choice = "1"
-                try:
-                    idx = int(choice)
-                    if not (1 <= idx <= len(candidates)):
-                        raise ValueError
-                except ValueError:
-                    log("WARN", f"Invalid choice '{choice}', defaulting to [1].")
-                    idx = 1
-                start_time, end_time, generated_hook = candidates[idx - 1]
-            duration = end_time - start_time
 
-        # --hook flag always wins if given; otherwise use Ollama-generated hook (if any)
-        hook_text = args.hook if args.hook else (generated_hook or None)
+        hook_text = args.hook if args.hook else None
 
         clip_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
         output_clip = os.path.join(OUTPUT_DIR, f"{base_name}_{clip_suffix}.mp4")
