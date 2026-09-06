@@ -3,7 +3,6 @@
 pkgs.mkShell {
   buildInputs = with pkgs; [
     python3
-    ollama
     ffmpeg
     zlib
     libsndfile
@@ -20,11 +19,6 @@ pkgs.mkShell {
       .venv/bin/pip install faster-whisper
     fi
     source .venv/bin/activate
-
-    if ! ollama list 2>/dev/null | grep -q "llama3.1:8b"; then
-      echo "[INFO] Pulling Ollama model llama3.1:8b..."
-      ollama pull llama3.1:8b
-    fi
 
     echo "[INFO] Pre-downloading Whisper medium model..."
     .venv/bin/python - <<'PY'

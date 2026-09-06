@@ -1,3 +1,5 @@
+import os
+
 WHISPER_MODEL = "medium"
 DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 3  # 3-4 words visible at once
