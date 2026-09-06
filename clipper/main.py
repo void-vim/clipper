@@ -12,8 +12,8 @@ from clipper.utils import log
 
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast + background video (fully offline).")
-    p.add_argument("input_video", help="Path to source podcast/video file")
-    p.add_argument("background_video", nargs="?", default=None, help="Path to background gameplay video (only needed when rendering a clip)")
+    p.add_argument("--input", required=True, help="Path to source podcast/video file")
+    p.add_argument("--bg", help="Path to background gameplay video (only needed when rendering a clip)")
     p.add_argument("--transcript", nargs="?", const=True, default=None, help="Reuse existing transcript. No value = auto-detect output/{video_name}.txt, or pass an explicit path.")
     p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
@@ -25,8 +25,8 @@ def parse_args():
 
 def main():
     args = parse_args()
-    input_video = args.input_video
-    background_video = args.background_video
+    input_video = args.input
+    background_video = args.bg
 
     if not os.path.exists(input_video):
         log("ERROR", f"Input file '{input_video}' not found.")

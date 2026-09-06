@@ -12,29 +12,30 @@ nix develop  # or: pip install -r shell.nix
 
 ```bash
 # Transcribe only
-python -m clipper podcast.mp4
+python -m clipper --input podcast.mp4
 
 # Render single clip
-python -m clipper podcast.mp4 bg.mp4 --clip "155.16 188.46"
+python -m clipper --input podcast.mp4 --bg bg.mp4 --clip "155.16 188.46"
 
 # With custom hook text
-python -m clipper podcast.mp4 bg.mp4 --clip "155.16 188.46" --hook "6ix9ine gives an unhinged speech"
+python -m clipper --input podcast.mp4 --bg bg.mp4 --clip "155.16 188.46" --hook "6ix9ine gives an unhinged speech"
 
 # Quick test render (first N seconds)
-python -m clipper podcast.mp4 bg.mp4 --test 10
+python -m clipper --input podcast.mp4 --bg bg.mp4 --test 10
 
 # Batch render from JSON
-python -m clipper podcast.mp4 bg.mp4 --batch
+python -m clipper --input podcast.mp4 --bg bg.mp4 --batch
 
 # Reuse existing transcript
-python -m clipper podcast.mp4 bg.mp4 --transcript --clip "155.16 188.46"
+python -m clipper --input podcast.mp4 --bg bg.mp4 --transcript --clip "155.16 188.46"
 ```
 
 ## Options
 
 | Flag | Description |
 |------|-------------|
-| `background_video` | Background gameplay video (required for rendering) |
+| `--input` | Source podcast/video file (required) |
+| `--bg` | Background gameplay video (required for rendering) |
 | `--transcript` | Reuse existing transcript file |
 | `--clip "START END"` | Clip range in seconds |
 | `--test N` | Render first N seconds |
