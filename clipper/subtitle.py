@@ -28,6 +28,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str, hook_text: str = None):
     log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
 
+    if hook_text:
+        hook_text = hook_text.upper()
+
     words_in_range = [
         w for w in word_data if w["end"] > start_time and w["start"] < end_time
     ]
@@ -46,7 +49,7 @@ def create_ass_file(word_data: list, start_time: float, end_time: float, ass_pat
 def _build_hook_events(hook_text: str, duration: float) -> list:
     events = []
     hook_end = format_ass_timestamp(duration)
-    wrapped = wrap_hook_text(hook_text)
+    wrapped = wrap_hook_text(hook_text.upper())
     lines = wrapped.split("\n")
     line_count = len(lines)
     fontsize = HOOK_FONTSIZE
@@ -90,7 +93,7 @@ def _build_karaoke_events(word_data: list, start_time: float, end_time: float, w
 
             parts = []
             for k, w in enumerate(chunk):
-                word_text = escape_ass_text(w["text"])
+                word_text = escape_ass_text(w["text"]).upper()
                 if k == j:
                     parts.append(f"{{\\c&H0000FFFF&\\fs72}}{word_text}{{\\r}}")
                 else:
