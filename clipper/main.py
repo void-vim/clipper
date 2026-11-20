@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from clipper.config import OUTPUT_DIR
+from clipper.config import OUTPUT_DIR, BACKGROUND_DIR
 from clipper.io import load_transcript_file
 from clipper.transcriber import transcribe_video
 from clipper.clip import render_single_clip
@@ -27,12 +27,36 @@ def main():
     args = parse_args()
     input_video = args.input
     background_video = args.bg
+    render_mode = args.clip is not None or args.test is not None or args.batch is not None
+
+    def resolve_background(path):
+        if not path:
+            return None
+        if os.path.exists(path):
+            return path
+        candidate = os.path.join(BACKGROUND_DIR, path)
+        if os.path.exists(candidate):
+            return candidate
+        return None
+
+    background_video = resolve_background(background_video)
+
+    if render_mode and not background_video:
+        bg_candidates = []
+        if os.path.isdir(BACKGROUND_DIR):
+            for name in sorted(os.listdir(BACKGROUND_DIR)):
+                if name.lower().endswith((".mp4", ".mov", ".mkv", ".avi", ".webm")):
+                    bg_candidates.append(os.path.join(BACKGROUND_DIR, name))
+        if bg_candidates:
+            background_video = bg_candidates[0]
+            log("INFO", "No --bg given, auto-selected background: " + background_video)
+        else:
+            log("ERROR", "No background video found in " + BACKGROUND_DIR + ". Pass --bg or add a video to input/background/.")
+            sys.exit(1)
 
     if not os.path.exists(input_video):
         log("ERROR", f"Input file '{input_video}' not found.")
         sys.exit(1)
-
-    render_mode = args.clip is not None or args.test is not None or args.batch is not None
 
     batch_clips = None
     if args.batch is not None:
