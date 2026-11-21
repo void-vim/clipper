@@ -1,6 +1,7 @@
 from clipper.config import DEBUG, OUTPUT_DIR
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
+import os
 
 def render_single_clip(input_video, background_video, base_name, word_data,
                        start_time, end_time, hook_text, font_dir):
