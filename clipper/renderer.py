@@ -31,7 +31,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     filter_complex = chain + "[v]"
 
     cmd = [
-        "ffmpeg", "-y",
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-ss", str(start),
         "-t", str(duration),
         "-i", input_vid,
