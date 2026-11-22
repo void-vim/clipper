@@ -49,7 +49,6 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         out_file
     ]
 
-    log("DEBUG", f"FFmpeg command: {' '.join(cmd)}")
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         log("ERROR", f"FFmpeg failed with exit code {result.returncode}")
