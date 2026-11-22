@@ -1,10 +1,20 @@
 [
   {
-    "input": "./input/Confronting 6ix9ine About His Allegations.mp4",
+    "input": "./input/conforoting-hunter-biden.mp4",
     "batch": [
-      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing lot of text bla bla bla jdjsdjsdj dsds hehelo"},
-      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing short"},
-      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing midle thehskdsdk kdsds kds"}
-    ]
+      {"start_time": 0.00, "end_time": 15.00, "hook": "He Nearly Died in a Pool"},
+      {"start_time": 38.00, "end_time": 65.00, "hook": "Paid Crackheads to Vote Blue?"},
+      {"start_time": 65.00, "end_time": 98.00, "hook": "Hunter's Dad and the Afghanistan Withdrawal"},
+      {"start_time": 128.00, "end_time": 170.00, "hook": "Birds Aren't Real, Except Hummingbirds"},
+      {"start_time": 170.00, "end_time": 195.00, "hook": "His Grandfather's Bee Torture Story"},
+      {"start_time": 195.00, "end_time": 225.00, "hook": "Hunter Wants to Fight Don Jr."},
+      {"start_time": 225.00, "end_time": 252.00, "hook": "Crack's Biggest High Happens Before"},
+      {"start_time": 252.00, "end_time": 290.00, "hook": "The Prostitute Joke Goes Too Far"},
+      {"start_time": 290.00, "end_time": 350.00, "hook": "The Hooker Who Saved His Life"},
+      {"start_time": 350.00, "end_time": 380.00, "hook": "The Stripper Pregnancy Roast"},
+      {"start_time": 380.00, "end_time": 410.00, "hook": "Cocaine Back in Coca-Cola?"},
+      {"start_time": 410.00, "end_time": 450.00, "hook": "He Painted His Hooker"},
+      {"start_time": 450.00, "end_time": 470.00, "hook": "A Sobriety Gift Turns Into Coke"}
+    ]  
   }
 ]

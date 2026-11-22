@@ -59,6 +59,7 @@ def _build_hook_events(hook_text: str, duration: float) -> list:
         f"{{\\an8\\pos(540,90)\\q2}}{ass_text}"
     ]
 
+
 def _build_karaoke_events(word_data: list, start_time: float, end_time: float, words_in_range: list) -> list:
     events = []
     for i in range(0, len(words_in_range), WORDS_PER_CHUNK):

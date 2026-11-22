@@ -26,8 +26,15 @@ def render_single_clip(input_video, background_video, base_name, word_data,
     if event_count == 0:
         log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
 
-    from clipper.renderer import execute_ffmpeg
-    execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=font_dir)
+    from clipper.renderer import execute_ffmpeg, pick_sticker
+    words_in_range = [w for w in word_data if w["end"] > start_time and w["start"] < end_time]
+    sticker_events = []
+    for w in words_in_range:
+        path = pick_sticker(w.get("text", ""))
+        if path:
+            rel_start = max(0.0, w["start"] - start_time)
+            sticker_events.append({"path": path, "start": rel_start, "end": min(duration, rel_start + 1.0)})
+    execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=font_dir, sticker_events=sticker_events)
 
     if not DEBUG:
         try:
