@@ -35,17 +35,18 @@ def sanitize_filename(text: str) -> str:
     return "".join(c for c in text if c in allowed)
 
 
-def wrap_hook_text(text: str, max_chars_per_line: int = 22) -> str:
-    if len(text) <= max_chars_per_line:
-        return text
+def wrap_hook_text(text: str, max_chars_per_line: int = 20) -> str:
     words = text.split()
-    line1, line2 = [], []
-    current = line1
+    lines = []
+    current = []
     length = 0
     for w in words:
-        if current is line1 and length + len(w) + 1 > max_chars_per_line and line1:
-            current = line2
+        if current and length + len(w) + 1 > max_chars_per_line:
+            lines.append(" ".join(current))
+            current = []
             length = 0
         current.append(w)
         length += len(w) + 1
-    return " ".join(line1) + "\n" + " ".join(line2)
+    if current:
+        lines.append(" ".join(current))
+    return "\n".join(lines)

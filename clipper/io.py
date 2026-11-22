@@ -1,5 +1,10 @@
 from clipper.utils import log
 
+def get_transcript_paths(input_video: str):
+    base_name = os.path.splitext(os.path.basename(input_video))[0]
+    transcript_path = os.path.join("./input", f"{base_name}.txt")
+    word_transcript_path = os.path.join("./input", f"{base_name}.json")
+    return transcript_path, word_transcript_path
 
 def load_transcript_file(path: str, test_duration: float = None) -> list:
     transcript = []

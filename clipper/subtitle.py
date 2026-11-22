@@ -18,7 +18,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{font},70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
 Style: HookBox,{font},70,&HFFFFFF,&HFFFFFF,&HFFFFFF,&HFFFFFF,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-Style: HookText,{font},{hook_fontsize},&H00000000,&H00000000,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,0,0,0,1
+Style: HookText,{font},{hook_fontsize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,24,0,8,40,40,40,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -47,38 +47,17 @@ def create_ass_file(word_data: list, start_time: float, end_time: float, ass_pat
 
 
 def _build_hook_events(hook_text: str, duration: float) -> list:
-    events = []
-    hook_end = format_ass_timestamp(duration)
-    wrapped = wrap_hook_text(hook_text.upper())
-    lines = wrapped.split("\n")
-    line_count = len(lines)
-    fontsize = HOOK_FONTSIZE
-    char_width_ratio = 0.56
-    longest_line = max(lines, key=len)
-    text_w_est = len(longest_line) * fontsize * char_width_ratio
-    padding_x = 50
-    padding_y = 45
-    box_w = min(1080 - 80, text_w_est + padding_x * 2)
-    line_height = fontsize * 1.4
-    box_h = line_height * line_count + padding_y * 2
-    box_x = (1080 - box_w) / 2
-    box_y = 90
+    if not hook_text:
+        return []
 
-    box_path = f"m 0 0 l {box_w:.0f} 0 l {box_w:.0f} {box_h:.0f} l 0 {box_h:.0f}"
-    events.append(
-        f"Dialogue: 0,0:00:00.00,{hook_end},HookBox,,0,0,0,,"
-        f"{{\\an7\\pos({box_x:.0f},{box_y:.0f})\\p1}}{box_path}{{\\p0}}"
-    )
-
+    wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
     ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
-    text_x = 1080 / 2
-    text_y = box_y + padding_y
-    events.append(
-        f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an8\\pos({text_x:.0f},{text_y:.0f})}}{ass_text}"
-    )
-    return events
+    hook_end = format_ass_timestamp(duration)
 
+    return [
+        f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
+        f"{{\\an8\\pos(540,90)\\q2}}{ass_text}"
+    ]
 
 def _build_karaoke_events(word_data: list, start_time: float, end_time: float, words_in_range: list) -> list:
     events = []

@@ -1,7 +1,10 @@
 [
   {
-    "start_time": 846.56,
-    "end_time": 885.00,
-    "hook": "Exposing why he hates Kyle Forgeard"
+    "input": "./input/Confronting 6ix9ine About His Allegations.mp4",
+    "batch": [
+      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing lot of text bla bla bla jdjsdjsdj dsds hehelo"},
+      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing short"},
+      {"start_time": 87.46, "end_time": 95.40, "hook": "Testing midle thehskdsdk kdsds kds"}
+    ]
   }
 ]
