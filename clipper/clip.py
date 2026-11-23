@@ -14,8 +14,10 @@ def render_single_clip(input_video, background_video, base_name, word_data,
     else:
         output_name = f"{base_name}_{clip_range_suffix}"
 
-    output_clip = os.path.join(OUTPUT_DIR, f"{output_name}.mp4")
-    temp_ass_file = os.path.join(OUTPUT_DIR, f"{output_name}.ass")
+    video_output_dir = os.path.join(OUTPUT_DIR, base_name)
+    os.makedirs(video_output_dir, exist_ok=True)
+    output_clip = os.path.join(video_output_dir, f"{output_name}.mp4")
+    temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
     create_ass_file(word_data, start_time, end_time, temp_ass_file, hook_text=hook_text)
 

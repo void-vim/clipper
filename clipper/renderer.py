@@ -1,9 +1,9 @@
 import os
 import subprocess
+import re
 
 from clipper.config import WATERMARK_TEXT
 from clipper.utils import escape_drawtext, escape_filter_path, log
-
 
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
 
@@ -21,6 +21,29 @@ STICKER_MAP = {
     "clown": "clown.png",
     "joker": "clown.png",
     "silly": "clown.png",
+    # cry.png
+    "cry": "cry.png",
+    "crying": "cry.png",
+    "tears": "cry.png",
+    "sob": "cry.png",
+    # dizzy_face.png
+    "dizzy": "dizzy_face.png",
+    "confused": "dizzy_face.png",
+    "woozy": "dizzy_face.png",
+    # dog.png
+    "dog": "dog.png",
+    "puppy": "dog.png",
+    "bark": "dog.png",
+    # earth.png
+    "earth": "earth.png",
+    "world": "earth.png",
+    "globe": "earth.png",
+    "planet": "earth.png",
+    # exploding_head.png
+    "mind blown": "exploding_head.png",
+    "mindblown": "exploding_head.png",
+    "exploded": "exploding_head.png",
+    "shocked": "exploding_head.png",
     # fearful.png
     "fear": "fearful.png",
     "scared": "fearful.png",
@@ -31,10 +54,19 @@ STICKER_MAP = {
     "fire": "fire.png",
     "lit": "fire.png",
     "awesome": "fire.png",
+    # flushed.png
+    "flushed": "flushed.png",
+    "blush": "flushed.png",
+    "blushing": "flushed.png",
+    "shy": "flushed.png",
     # grinning.png
     "grin": "grinning.png",
     "smile": "grinning.png",
     "happy": "grinning.png",
+    # hot_face.png
+    "hot": "hot_face.png",
+    "sweating": "hot_face.png",
+    "burning": "hot_face.png",
     # meme-drake-smiling.png
     "drake": "meme-drake-smiling.png",
     "approve": "meme-drake-smiling.png",
@@ -48,6 +80,10 @@ STICKER_MAP = {
     "salt": "meme-salt-bae.png",
     "season": "meme-salt-bae.png",
     "extra": "meme-salt-bae.png",
+    # mending_heart.png
+    "heartbreak": "mending_heart.png",
+    "broken heart": "mending_heart.png",
+    "healing": "mending_heart.png",
     # monkey-face.png
     "embarrassed": "monkey-face.png",
     "embarased": "monkey-face.png",
@@ -64,11 +100,14 @@ STICKER_MAP = {
     "uh oh": "oh-no.png",
     "oh-no": "oh-no.png",
     "mistake": "oh-no.png",
+    # pleading_face.png
+    "please": "pleading_face.png",
+    "beg": "pleading_face.png",
+    "puppy eyes": "pleading_face.png",
     # sad.png
     "sad": "sad.png",
     "unhappy": "sad.png",
     "down": "sad.png",
-    "cry": "sad.png",
     # scream.png
     "scream": "scream.png",
     "aaa": "scream.png",
@@ -84,10 +123,19 @@ STICKER_MAP = {
     "dead": "skull.png",
     "i'm dead": "skull.png",
     "im dead": "skull.png",
+    # sleeping.png
+    "sleep": "sleeping.png",
+    "sleeping": "sleeping.png",
+    "sleepy": "sleeping.png",
+    "zzz": "sleeping.png",
     # sunglasses-geek.png
     "geek": "sunglasses-geek.png",
     "nerd": "sunglasses-geek.png",
     "smart": "sunglasses-geek.png",
+    # sunglasses.png
+    "cool": "sunglasses.png",
+    "sunglasses": "sunglasses.png",
+    "chill": "sunglasses.png",
     # tears-of-joy.png
     "funny": "tears-of-joy.png",
     "lol": "tears-of-joy.png",
@@ -99,6 +147,24 @@ STICKER_MAP = {
     "lab": "test-tube.png",
     "experiment": "test-tube.png",
 }
+
+# Sort longest-first so multi-word phrases match before single words.
+_SORTED_KEYS = sorted(STICKER_MAP.keys(), key=len, reverse=True)
+_PATTERN = re.compile(
+    r"(?<!\w)(" + "|".join(re.escape(k) for k in _SORTED_KEYS) + r")(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def find_stickers(text: str) -> list[str]:
+    seen = set()
+    matches = []
+    for match in _PATTERN.finditer(text):
+        sticker = STICKER_MAP[match.group(0).lower()]
+        if sticker not in seen:
+            seen.add(sticker)
+            matches.append(sticker)
+    return matches
 
 
 def pick_sticker(text: str):
