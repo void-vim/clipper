@@ -9,84 +9,98 @@ STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 
 STICKER_MAP = {
     # awe.png
+    "oh my god": "awe.png",
+    "no way": "awe.png",
     "wow": "awe.png",
     "whoa": "awe.png",
-    "amazed": "awe.png",
     # bicep-muscle.png
+    "too strong": "bicep-muscle.png",
+    "gym time": "bicep-muscle.png",
     "strong": "bicep-muscle.png",
     "bicep": "bicep-muscle.png",
     "flex": "bicep-muscle.png",
-    "muscle": "bicep-muscle.png",
     # clown.png
+    "total clown": "clown.png",
+    "what a clown": "clown.png",
     "clown": "clown.png",
-    "joker": "clown.png",
     "silly": "clown.png",
     # cry.png
+    "i'm crying": "cry.png",
+    "im crying": "cry.png",
+    "so sad": "cry.png",
     "cry": "cry.png",
     "crying": "cry.png",
-    "tears": "cry.png",
-    "sob": "cry.png",
     # dizzy_face.png
+    "so confused": "dizzy_face.png",
+    "what is happening": "dizzy_face.png",
     "dizzy": "dizzy_face.png",
     "confused": "dizzy_face.png",
-    "woozy": "dizzy_face.png",
     # dog.png
+    "good boy": "dog.png",
+    "good girl": "dog.png",
     "dog": "dog.png",
     "puppy": "dog.png",
-    "bark": "dog.png",
     # earth.png
+    "around the world": "earth.png",
+    "save the planet": "earth.png",
     "earth": "earth.png",
     "world": "earth.png",
-    "globe": "earth.png",
-    "planet": "earth.png",
     # exploding_head.png
     "mind blown": "exploding_head.png",
     "mindblown": "exploding_head.png",
-    "exploded": "exploding_head.png",
+    "head exploded": "exploding_head.png",
     "shocked": "exploding_head.png",
     # fearful.png
-    "fear": "fearful.png",
+    "i'm scared": "fearful.png",
+    "im scared": "fearful.png",
+    "so scary": "fearful.png",
     "scared": "fearful.png",
     "afraid": "fearful.png",
-    "nervous": "fearful.png",
     # fire.png
     "that was cool": "fire.png",
+    "so fire": "fire.png",
+    "straight fire": "fire.png",
     "fire": "fire.png",
     "lit": "fire.png",
-    "awesome": "fire.png",
     # flushed.png
+    "so awkward": "flushed.png",
+    "i'm blushing": "flushed.png",
+    "im blushing": "flushed.png",
     "flushed": "flushed.png",
     "blush": "flushed.png",
-    "blushing": "flushed.png",
-    "shy": "flushed.png",
     # grinning.png
-    "grin": "grinning.png",
+    "so happy": "grinning.png",
+    "big smile": "grinning.png",
     "smile": "grinning.png",
     "happy": "grinning.png",
     # hot_face.png
-    "hot": "hot_face.png",
+    "so hot": "hot_face.png",
+    "way too hot": "hot_face.png",
+    "burning up": "hot_face.png",
     "sweating": "hot_face.png",
-    "burning": "hot_face.png",
     # meme-drake-smiling.png
+    "i approve": "meme-drake-smiling.png",
+    "this is it": "meme-drake-smiling.png",
     "drake": "meme-drake-smiling.png",
-    "approve": "meme-drake-smiling.png",
-    "yes": "meme-drake-smiling.png",
     # meme-man-face.png
+    "big cringe": "meme-man-face.png",
+    "so cringe": "meme-man-face.png",
     "cringe": "meme-man-face.png",
-    "awkward": "meme-man-face.png",
     "stonks": "meme-man-face.png",
     # meme-salt-bae.png
     "i put": "meme-salt-bae.png",
+    "extra salt": "meme-salt-bae.png",
     "salt": "meme-salt-bae.png",
-    "season": "meme-salt-bae.png",
-    "extra": "meme-salt-bae.png",
     # mending_heart.png
-    "heartbreak": "mending_heart.png",
     "broken heart": "mending_heart.png",
-    "healing": "mending_heart.png",
+    "heart broken": "mending_heart.png",
+    "heartbreak": "mending_heart.png",
     # monkey-face.png
+    "i'm embarrassed": "monkey-face.png",
+    "im embarrassed": "monkey-face.png",
+    "im embarased": "monkey-face.png",
+    "my bad": "monkey-face.png",
     "embarrassed": "monkey-face.png",
-    "embarased": "monkey-face.png",
     "monkey": "monkey-face.png",
     "oops": "monkey-face.png",
     # ninja.png
@@ -94,61 +108,67 @@ STICKER_MAP = {
     "nword": "ninja.png",
     "nigga": "ninja.png",
     "ninja": "ninja.png",
-    "stealth": "ninja.png",
     # oh-no.png
     "oh no": "oh-no.png",
     "uh oh": "oh-no.png",
     "oh-no": "oh-no.png",
-    "mistake": "oh-no.png",
+    "big mistake": "oh-no.png",
     # pleading_face.png
-    "please": "pleading_face.png",
-    "beg": "pleading_face.png",
+    "pretty please": "pleading_face.png",
     "puppy eyes": "pleading_face.png",
+    "please": "pleading_face.png",
     # sad.png
+    "feel down": "sad.png",
+    "so down": "sad.png",
     "sad": "sad.png",
     "unhappy": "sad.png",
-    "down": "sad.png",
     # scream.png
-    "scream": "scream.png",
-    "aaa": "scream.png",
-    "panic": "scream.png",
     "freak out": "scream.png",
+    "screaming right now": "scream.png",
+    "scream": "scream.png",
+    "panic": "scream.png",
     # sick.png
+    "feel sick": "sick.png",
+    "i'm sick": "sick.png",
+    "im sick": "sick.png",
     "sick": "sick.png",
-    "ill": "sick.png",
     "nauseous": "sick.png",
-    "gross": "sick.png",
     # skull.png
-    "skull": "skull.png",
-    "dead": "skull.png",
     "i'm dead": "skull.png",
     "im dead": "skull.png",
+    "bro is dead": "skull.png",
+    "skull": "skull.png",
+    "dead": "skull.png",
     # sleeping.png
-    "sleep": "sleeping.png",
+    "going to sleep": "sleeping.png",
+    "so sleepy": "sleeping.png",
+    "fall asleep": "sleeping.png",
     "sleeping": "sleeping.png",
     "sleepy": "sleeping.png",
-    "zzz": "sleeping.png",
     # sunglasses-geek.png
+    "big brain": "sunglasses-geek.png",
+    "um actually": "sunglasses-geek.png",
     "geek": "sunglasses-geek.png",
     "nerd": "sunglasses-geek.png",
-    "smart": "sunglasses-geek.png",
     # sunglasses.png
-    "cool": "sunglasses.png",
+    "too cool": "sunglasses.png",
+    "stay chill": "sunglasses.png",
     "sunglasses": "sunglasses.png",
-    "chill": "sunglasses.png",
+    "cool": "sunglasses.png",
     # tears-of-joy.png
-    "funny": "tears-of-joy.png",
+    "so funny": "tears-of-joy.png",
+    "i can't": "tears-of-joy.png",
+    "i cant": "tears-of-joy.png",
     "lol": "tears-of-joy.png",
     "lmao": "tears-of-joy.png",
-    "haha": "tears-of-joy.png",
     # test-tube.png
+    "run a test": "test-tube.png",
+    "science time": "test-tube.png",
     "test": "test-tube.png",
-    "science": "test-tube.png",
-    "lab": "test-tube.png",
     "experiment": "test-tube.png",
 }
 
-# Sort longest-first so multi-word phrases match before single words.
+# Longer phrases are matched first so multi-word triggers take priority over single words.
 _SORTED_KEYS = sorted(STICKER_MAP.keys(), key=len, reverse=True)
 _PATTERN = re.compile(
     r"(?<!\w)(" + "|".join(re.escape(k) for k in _SORTED_KEYS) + r")(?!\w)",
@@ -165,7 +185,6 @@ def find_stickers(text: str) -> list[str]:
             seen.add(sticker)
             matches.append(sticker)
     return matches
-
 
 def pick_sticker(text: str):
     if not text:
