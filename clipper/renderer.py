@@ -231,7 +231,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         for idx, e in enumerate(events):
             out = "v" if idx == len(events) - 1 else f"v{idx}"
             enable = f"enable='between(t,{e['start']:.2f},{e['end']:.2f})'"
-            filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:700:{enable}[{out}];"
+            filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:680:{enable}[{out}];"
             prev = out
         filter_complex = filter_complex.rstrip(";")
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -242,7 +242,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         cmd += ["-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
                 "-c:v", "libx264", "-c:a", "aac", "-shortest", out_file]
     elif sticker_path and os.path.exists(sticker_path):
-        filter_complex = (chain + "[vbase];" f"[2:v]scale=220:220[stk];" "[vbase][stk]overlay=(W-w)/2:700[v]")
+        filter_complex = (chain + "[vbase];" f"[2:v]scale=220:220[stk];" "[vbase][stk]overlay=(W-w)/2:680[v]")
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                "-ss", str(start), "-t", str(duration), "-i", input_vid,
                "-stream_loop", "-1", "-ss", "0", "-t", str(duration), "-i", bg_vid,
