@@ -1,12 +1,27 @@
 [
   {
-    "input": "./input/6nine.mp4",
+    "input": "./input/Testing the Patience of Joe Biden’s Son for 14 Minutes.mp4",
     "batch": [
-      {
-        "start_time": 1101.0,
-        "end_time": 1150.0,
-        "hook": "6ix9ine Gets Unexpectedly Deep About Jesus"
-      }
+  {
+    "start_time": 532.0,
+    "end_time": 660.0,
+    "hook": "The Only Person Who Stayed While Hunter Was Dying"
+  },
+  {
+    "start_time": 128.0,
+    "end_time": 241.0,
+    "hook": "Hunter Biden Says Birds Aren't Real"
+  },
+  {
+    "start_time": 317.0,
+    "end_time": 348.0,
+    "hook": "Hunter Explains Why He Wants to Fight Don Jr."
+  },
+  {
+    "start_time": 485.0,
+    "end_time": 525.0,
+    "hook": "Hunter Biden Thinks Alex Jones Is a Clone"
+  }
     ]  
   }
 ]

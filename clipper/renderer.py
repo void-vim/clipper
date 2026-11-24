@@ -84,7 +84,6 @@ STICKER_MAP = {
     # meme-drake-smiling.png
     "i approve": "meme-drake-smiling.png",
     "this is it": "meme-drake-smiling.png",
-    "drake": "meme-drake-smiling.png",
     # meme-man-face.png
     "big cringe": "meme-man-face.png",
     "so cringe": "meme-man-face.png",
@@ -139,8 +138,6 @@ STICKER_MAP = {
     "i'm dead": "skull.png",
     "im dead": "skull.png",
     "bro is dead": "skull.png",
-    "skull": "skull.png",
-    "dead": "skull.png",
     # sleeping.png
     "going to sleep": "sleeping.png",
     "so sleepy": "sleeping.png",
@@ -148,10 +145,9 @@ STICKER_MAP = {
     "sleeping": "sleeping.png",
     "sleepy": "sleeping.png",
     # sunglasses-geek.png
-    "big brain": "sunglasses-geek.png",
-    "um actually": "sunglasses-geek.png",
-    "geek": "sunglasses-geek.png",
-    "nerd": "sunglasses-geek.png",
+    "big brain": "geek.png",
+    "geek": "geek.png",
+    "nerd": "geek.png",
     # sunglasses.png
     "too cool": "sunglasses.png",
     "stay chill": "sunglasses.png",
