@@ -41,9 +41,9 @@ def render_single_clip(input_video, base_name, word_data,
     if not DEBUG:
         try:
             os.remove(temp_ass_file)
-            log("INFO", f"Removed temp subtitle file: {temp_ass_file}")
+            log("INFO", "Removed temp subtitle file")
         except OSError as e:
-            log("WARN", f"Could not remove temp subtitle file '{temp_ass_file}': {e}")
+            log("WARN", "Could not remove temp subtitle file")
 
-    log("INFO", f"Video processing completed successfully: {output_clip}")
+    log("INFO", "Video processing completed successfully")
     return output_clip
