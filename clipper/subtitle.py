@@ -75,7 +75,7 @@ def _build_karaoke_events(word_data: list, start_time: float, end_time: float, w
             for k, w in enumerate(chunk):
                 word_text = escape_ass_text(w["text"]).upper()
                 if k == j:
-                    parts.append(f"{{\\c&H0000FFFF&\\fs72}}{word_text}{{\\r}}")
+                    parts.append(f"{{\\c&H0000FFFF&\\fs60}}{word_text}{{\\r}}")
                 else:
                     parts.append(word_text)
             line_text = " ".join(parts)

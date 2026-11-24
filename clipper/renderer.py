@@ -8,6 +8,9 @@ from clipper.utils import escape_drawtext, escape_filter_path, log
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
 
 STICKER_MAP = {
+    "jesus": "latin_cross.png",
+    "book": "book.png",
+    "pray": "pray.png",
     # awe.png
     "oh my god": "awe.png",
     "no way": "awe.png",
@@ -227,12 +230,12 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     if events:
         filter_complex = chain + "[vbase];"
         for idx, e in enumerate(events):
-            filter_complex += f"[{1 + idx}:v]scale=200:200[s{idx}];"
+            filter_complex += f"[{1 + idx}:v]scale=160:160[s{idx}];"
         prev = "vbase"
         for idx, e in enumerate(events):
             out = "v" if idx == len(events) - 1 else f"v{idx}"
             enable = f"enable='between(t,{e['start']:.2f},{e['end']:.2f})'"
-            filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:680:{enable}[{out}];"
+            filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:950:{enable}[{out}];"
             prev = out
         filter_complex = filter_complex.rstrip(";")
         cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
@@ -242,7 +245,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         cmd += ["-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
                 "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     elif sticker_path and os.path.exists(sticker_path):
-        filter_complex = (chain + "[vbase];" f"[1:v]scale=200:200[stk];" "[vbase][stk]overlay=(W-w)/2:680[v]")
+        filter_complex = (chain + "[vbase];" f"[1:v]scale=160:160[stk];" "[vbase][stk]overlay=(W-w)/2:950[v]")
         cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
                "-ss", str(start), "-i", input_vid, "-t", str(duration),
                "-i", sticker_path, "-filter_complex", filter_complex, "-map", "[v]",
