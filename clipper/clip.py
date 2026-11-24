@@ -3,7 +3,7 @@ from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
 import os
 
-def render_single_clip(input_video, background_video, base_name, word_data,
+def render_single_clip(input_video, base_name, word_data,
                        start_time, end_time, hook_text, font_dir):
     duration = end_time - start_time
     clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
@@ -36,7 +36,7 @@ def render_single_clip(input_video, background_video, base_name, word_data,
         if path:
             rel_start = max(0.0, w["start"] - start_time)
             sticker_events.append({"path": path, "start": rel_start, "end": min(duration, rel_start + 1.0)})
-    execute_ffmpeg(input_video, background_video, start_time, duration, temp_ass_file, output_clip, fonts_dir=font_dir, sticker_events=sticker_events)
+    execute_ffmpeg(input_video, None, start_time, duration, temp_ass_file, output_clip, fonts_dir=font_dir, sticker_events=sticker_events)
 
     if not DEBUG:
         try:

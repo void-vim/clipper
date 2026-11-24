@@ -1,10 +1,9 @@
 import argparse
 import json
 import os
-import random
 import sys
 
-from clipper.config import OUTPUT_DIR, BACKGROUND_DIR
+from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
 from clipper.transcriber import transcribe_video
 from clipper.clip import render_single_clip
@@ -12,9 +11,8 @@ from clipper.utils import log
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Generate vertical short clip from podcast + background video (fully offline).")
+    p = argparse.ArgumentParser(description="Generate vertical short clip from podcast (fully offline).")
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
-    p.add_argument("--bg", help="Path to background gameplay video (only needed when rendering a clip)")
     p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--font-dir", help="Directory containing custom font file(s)")
@@ -30,34 +28,8 @@ def main():
             bd = json.load(f)
         if isinstance(bd, list) and bd:
             input_video = bd[0].get("input")
-    background_video = args.bg
+
     render_mode = args.clip is not None or args.test is not None
-
-    def resolve_background(path):
-        if not path:
-            return None
-        if os.path.exists(path):
-            return path
-        candidate = os.path.join(BACKGROUND_DIR, path)
-        if os.path.exists(candidate):
-            return candidate
-        return None
-
-    background_video = resolve_background(background_video)
-
-    def pick_random_background():
-        if not os.path.isdir(BACKGROUND_DIR):
-            return None
-        candidates = []
-        for name in sorted(os.listdir(BACKGROUND_DIR)):
-            if name.lower().endswith((".mp4", ".mov", ".mkv", ".avi", ".webm")):
-                candidates.append(os.path.join(BACKGROUND_DIR, name))
-        if not candidates:
-            return None
-        return random.choice(candidates)
-
-    if background_video is None:
-        log("INFO", "No --bg given; a random background will be selected for each clip.")
 
     if not os.path.exists(input_video):
         log("ERROR", f"Input file '{input_video}' not found.")
@@ -85,11 +57,6 @@ def main():
         if batch_clips:
             render_mode = True
             log("INFO", f"Loaded {len(batch_clips)} clip(s) from batch file: {batch_file}")
-
-    if render_mode:
-        if background_video and not os.path.exists(background_video):
-            log("ERROR", f"Background file '{background_video}' not found.")
-            sys.exit(1)
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -164,12 +131,8 @@ def main():
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
             outputs = []
             for i, (s, e, h) in enumerate(batch_clips, start=1):
-                clip_bg = background_video or pick_random_background()
-                if not clip_bg:
-                    log("ERROR", f"No background video found in {BACKGROUND_DIR}. Add a video to input/background/ or pass --bg.")
-                    sys.exit(1)
-                log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r}) bg: {clip_bg}")
-                out = render_single_clip(input_video, clip_bg, base_name, word_data, s, e, h, font_dir)
+                log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
+                out = render_single_clip(input_video, base_name, word_data, s, e, h, font_dir)
                 outputs.append(out)
             log("INFO", f"Batch complete. {len(outputs)} clip(s) rendered.")
             return
@@ -184,11 +147,7 @@ def main():
             end_time = test_duration
 
         hook_text = args.hook if args.hook else None
-        clip_bg = background_video or pick_random_background()
-        if not clip_bg:
-            log("ERROR", f"No background video found in {BACKGROUND_DIR}. Add a video to input/background/ or pass --bg.")
-            sys.exit(1)
-        render_single_clip(input_video, clip_bg, base_name, word_data, start_time, end_time, hook_text, font_dir)
+        render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text, font_dir)
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)

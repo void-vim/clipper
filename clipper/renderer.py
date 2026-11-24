@@ -203,7 +203,8 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
                    sticker_path: str = None, sticker_events: list = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
-    base = "[1:v]crop=ih*(9/16):ih,scale=1080:1920[bg];[0:v]scale=1620:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    # Always use the input video as the background: zoom to cover 1080x1920 then blur.
+    base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=20[bg];[0:v]scale=1620:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
     filters = []
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
@@ -235,8 +236,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
             prev = out
         filter_complex = filter_complex.rstrip(";")
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-               "-ss", str(start), "-t", str(duration), "-i", input_vid,
-               "-stream_loop", "-1", "-ss", "0", "-t", str(duration), "-i", bg_vid]
+               "-ss", str(start), "-t", str(duration), "-i", input_vid]
         for e in events:
             cmd += ["-i", e["path"]]
         cmd += ["-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
@@ -245,7 +245,6 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         filter_complex = (chain + "[vbase];" f"[2:v]scale=200:200[stk];" "[vbase][stk]overlay=(W-w)/2:680[v]")
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
                "-ss", str(start), "-t", str(duration), "-i", input_vid,
-               "-stream_loop", "-1", "-ss", "0", "-t", str(duration), "-i", bg_vid,
                "-i", sticker_path, "-filter_complex", filter_complex, "-map", "[v]",
                "-map", "0:a", "-c:v", "libx264", "-c:a", "aac", "-shortest", out_file]
     else:
@@ -255,10 +254,6 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
             "-ss", str(start),
             "-t", str(duration),
             "-i", input_vid,
-            "-stream_loop", "-1",
-            "-ss", "0",
-            "-t", str(duration),
-            "-i", bg_vid,
             "-filter_complex",
             filter_complex,
             "-map", "[v]",
