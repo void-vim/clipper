@@ -201,7 +201,7 @@ def pick_sticker(text: str):
 
 
 def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
-                   ass_file: str, out_file: str, fonts_dir: str = None,
+                   ass_file: str, out_file: str,
                    sticker_path: str = None, sticker_events: list = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
@@ -210,13 +210,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     filters = []
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
-        if fonts_dir and os.path.isdir(fonts_dir):
-            escaped_fonts_dir = escape_filter_path(fonts_dir)
-            filters.append(f"ass={escaped_ass}:fontsdir={escaped_fonts_dir}")
-        else:
-            if fonts_dir:
-                log("WARN", f"fonts_dir '{fonts_dir}' not found, falling back to system fonts.")
-            filters.append(f"ass={escaped_ass}")
+        filters.append(f"ass={escaped_ass}")
     if WATERMARK_TEXT:
         escaped_wm = escape_drawtext(WATERMARK_TEXT)
         filters.append(

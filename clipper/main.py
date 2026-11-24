@@ -16,7 +16,6 @@ def parse_args():
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
     p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
-    p.add_argument("--font-dir", help="Directory containing custom font file(s)")
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     return p.parse_args()
 
@@ -126,14 +125,12 @@ def main():
             log("INFO", "Transcribe-only run complete.")
             return
 
-        font_dir = args.font_dir
-
         if batch_clips is not None:
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
             outputs = []
             for i, (s, e, h) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
-                out = render_single_clip(input_video, base_name, word_data, s, e, h, font_dir)
+                out = render_single_clip(input_video, base_name, word_data, s, e, h)
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
@@ -151,7 +148,7 @@ def main():
             end_time = test_duration
 
         hook_text = args.hook if args.hook else None
-        render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text, font_dir)
+        render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)
