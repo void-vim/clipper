@@ -230,7 +230,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     if events:
         filter_complex = chain + "[vbase];"
         for idx, e in enumerate(events):
-            filter_complex += f"[{1 + idx}:v]scale=160:160[s{idx}];"
+            filter_complex += f"[{1 + idx}:v]scale=140:140[s{idx}];"
         prev = "vbase"
         for idx, e in enumerate(events):
             out = "v" if idx == len(events) - 1 else f"v{idx}"
@@ -245,7 +245,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
         cmd += ["-t", str(duration), "-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
                 "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     elif sticker_path and os.path.exists(sticker_path):
-        filter_complex = (chain + "[vbase];" f"[1:v]scale=160:160[stk];" "[vbase][stk]overlay=(W-w)/2:950[v]")
+        filter_complex = (chain + "[vbase];" f"[1:v]scale=140:140[stk];" "[vbase][stk]overlay=(W-w)/2:950[v]")
         cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
                "-ss", str(start), "-i", input_vid,
                "-i", sticker_path,
