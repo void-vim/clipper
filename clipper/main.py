@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import sys
+import time
 
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
@@ -134,6 +135,9 @@ def main():
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
                 out = render_single_clip(input_video, base_name, word_data, s, e, h, font_dir)
                 outputs.append(out)
+                if i < len(batch_clips):
+                    log("INFO", "Waiting 5s before next clip...")
+                    time.sleep(5)
             log("INFO", f"Batch complete. {len(outputs)} clip(s) rendered.")
             return
 

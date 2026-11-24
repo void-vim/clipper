@@ -204,7 +204,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     log("INFO", "Executing FFmpeg render pipeline...")
 
     # Always use the input video as the background: zoom to cover 1080x1920 then blur.
-    base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=20[bg];[0:v]scale=1620:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[bg];[bg]drawbox=0:0:iw:ih:black@0.4:t=fill[bg_dark];[0:v]scale=1620:-2[fg];[bg_dark][fg]overlay=(W-w)/2:(H-h)/2"
     filters = []
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
@@ -227,7 +227,7 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
     if events:
         filter_complex = chain + "[vbase];"
         for idx, e in enumerate(events):
-            filter_complex += f"[{2 + idx}:v]scale=200:200[s{idx}];"
+            filter_complex += f"[{1 + idx}:v]scale=200:200[s{idx}];"
         prev = "vbase"
         for idx, e in enumerate(events):
             out = "v" if idx == len(events) - 1 else f"v{idx}"
@@ -235,44 +235,52 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
             filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:680:{enable}[{out}];"
             prev = out
         filter_complex = filter_complex.rstrip(";")
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-               "-ss", str(start), "-t", str(duration), "-i", input_vid]
+        cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
+               "-ss", str(start), "-i", input_vid, "-t", str(duration)]
         for e in events:
             cmd += ["-i", e["path"]]
         cmd += ["-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
-                "-c:v", "libx264", "-c:a", "aac", "-shortest", out_file]
+                "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     elif sticker_path and os.path.exists(sticker_path):
-        filter_complex = (chain + "[vbase];" f"[2:v]scale=200:200[stk];" "[vbase][stk]overlay=(W-w)/2:680[v]")
-        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-               "-ss", str(start), "-t", str(duration), "-i", input_vid,
+        filter_complex = (chain + "[vbase];" f"[1:v]scale=200:200[stk];" "[vbase][stk]overlay=(W-w)/2:680[v]")
+        cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
+               "-ss", str(start), "-i", input_vid, "-t", str(duration),
                "-i", sticker_path, "-filter_complex", filter_complex, "-map", "[v]",
-               "-map", "0:a", "-c:v", "libx264", "-c:a", "aac", "-shortest", out_file]
+               "-map", "0:a", "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     else:
         filter_complex = chain + "[v]"
         cmd = [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
             "-ss", str(start),
-            "-t", str(duration),
             "-i", input_vid,
+            "-t", str(duration),
             "-filter_complex",
             filter_complex,
             "-map", "[v]",
             "-map", "0:a",
+            "-r", "30",
+            "-preset", "ultrafast",
             "-c:v", "libx264",
             "-c:a", "aac",
-            "-shortest",
             out_file
         ]
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        log("ERROR", f"FFmpeg failed with exit code {result.returncode}")
-        log("ERROR", result.stderr[-3000:])
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    ffmpeg_output = []
+    for line in proc.stdout:
+        line = line.rstrip()
+        ffmpeg_output.append(line)
+    proc.wait()
+    full_output = "\n".join(ffmpeg_output)
+
+    if proc.returncode != 0:
+        log("ERROR", f"FFmpeg failed with exit code {proc.returncode}")
+        log("ERROR", full_output[-3000:])
         raise RuntimeError("FFmpeg render failed")
     else:
-        stderr_lower = result.stderr.lower()
-        if any(k in stderr_lower for k in ["fontselect", "glyph not found", "cannot find font"]):
-            log("WARN", "FFmpeg reported possible font issues - check stderr:")
-            for line in result.stderr.splitlines():
+        output_lower = full_output.lower()
+        if any(k in output_lower for k in ["fontselect", "glyph not found", "cannot find font"]):
+            log("WARN", "FFmpeg reported possible font issues:")
+            for line in ffmpeg_output:
                 if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
                     log("WARN", line)
