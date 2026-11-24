@@ -239,16 +239,17 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
             prev = out
         filter_complex = filter_complex.rstrip(";")
         cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
-               "-ss", str(start), "-i", input_vid, "-t", str(duration)]
+               "-ss", str(start), "-i", input_vid]
         for e in events:
             cmd += ["-i", e["path"]]
-        cmd += ["-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
+        cmd += ["-t", str(duration), "-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
                 "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     elif sticker_path and os.path.exists(sticker_path):
         filter_complex = (chain + "[vbase];" f"[1:v]scale=160:160[stk];" "[vbase][stk]overlay=(W-w)/2:950[v]")
         cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
-               "-ss", str(start), "-i", input_vid, "-t", str(duration),
-               "-i", sticker_path, "-filter_complex", filter_complex, "-map", "[v]",
+               "-ss", str(start), "-i", input_vid,
+               "-i", sticker_path,
+               "-t", str(duration), "-filter_complex", filter_complex, "-map", "[v]",
                "-map", "0:a", "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
     else:
         filter_complex = chain + "[v]"
