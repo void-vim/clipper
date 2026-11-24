@@ -17,11 +17,11 @@ STICKER_MAP = {
     "wow": "awe.png",
     "whoa": "awe.png",
     # bicep-muscle.png
-    "too strong": "bicep-muscle.png",
-    "gym time": "bicep-muscle.png",
-    "strong": "bicep-muscle.png",
-    "bicep": "bicep-muscle.png",
-    "flex": "bicep-muscle.png",
+    "too strong": "muscle.png",
+    "gym time": "muscle.png",
+    "strong": "muscle.png",
+    "bicep": "muscle.png",
+    "flex": "muscle.png",
     # clown.png
     "total clown": "clown.png",
     "what a clown": "clown.png",
@@ -99,23 +99,22 @@ STICKER_MAP = {
     "heart broken": "mending_heart.png",
     "heartbreak": "mending_heart.png",
     # monkey-face.png
-    "i'm embarrassed": "monkey-face.png",
-    "im embarrassed": "monkey-face.png",
-    "im embarased": "monkey-face.png",
-    "my bad": "monkey-face.png",
-    "embarrassed": "monkey-face.png",
-    "monkey": "monkey-face.png",
-    "oops": "monkey-face.png",
+    "i'm embarrassed": "see_no_evil.png",
+    "im embarrassed": "see_no_evil.png",
+    "im embarased": "see_no_evil.png",
+    "my bad": "see_no_evil.png",
+    "embarrassed": "see_no_evil.png",
+    "oops": "see_no_evil.png",
     # ninja.png
     "n-word": "ninja.png",
     "nword": "ninja.png",
     "nigga": "ninja.png",
     "ninja": "ninja.png",
     # oh-no.png
-    "oh no": "oh-no.png",
-    "uh oh": "oh-no.png",
-    "oh-no": "oh-no.png",
-    "big mistake": "oh-no.png",
+    "oh no": "oh_no.png",
+    "uh oh": "oh_no.png",
+    "oh-no": "oh_no.png",
+    "big mistake": "oh_no.png",
     # pleading_face.png
     "pretty please": "pleading_face.png",
     "puppy eyes": "pleading_face.png",
@@ -165,10 +164,10 @@ STICKER_MAP = {
     "lol": "tears-of-joy.png",
     "lmao": "tears-of-joy.png",
     # test-tube.png
-    "run a test": "test-tube.png",
-    "science time": "test-tube.png",
-    "test": "test-tube.png",
-    "experiment": "test-tube.png",
+    "run a test": "test_tube.png",
+    "science time": "test_tube.png",
+    "test": "test_tube.png",
+    "experiment": "test_tube.png",
 }
 
 # Longer phrases are matched first so multi-word triggers take priority over single words.

@@ -1,3 +1,4 @@
 input/*
 !input/font/
+!input/sticker/
 output/
