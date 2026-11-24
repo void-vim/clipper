@@ -1,15 +1,8 @@
 [
   {
-    "input": "./input/conforoting-hunter-biden.mp4",
+    "input": "./input/6nine.mp4",
     "batch": [
-      {"start_time": 8.00, "end_time": 15.00, "hook": "They Thought He Was Dead"},
-      {"start_time": 128.00, "end_time": 170.00, "hook": "Birds Aren't Real. Except Hummingbirds."},
-      {"start_time": 170.00, "end_time": 183.00, "hook": "Hunter Actually Believes the Bee Story"},
-      {"start_time": 205.00, "end_time": 233.00, "hook": "The Biggest Crack High Comes Before Smoking"},
-      {"start_time": 252.00, "end_time": 290.00, "hook": "The Prostitute Joke Takes a Dark Turn"},
-      {"start_time": 350.00, "end_time": 372.00, "hook": "The Stripper Pregnancy Roast"},
-      {"start_time": 392.00, "end_time": 410.00, "hook": "He Wants to Sell Hunter's Painting for $500K"},
-      {"start_time": 450.00, "end_time": 470.00, "hook": "The Sobriety Gift Was Cocaine"}
+{"start_time": 42.00, "end_time": 66.00, "hook": "He Tries to Make Him Say the N-Word"}
     ]  
   }
 ]

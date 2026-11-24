@@ -203,24 +203,24 @@ def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
                    sticker_path: str = None, sticker_events: list = None):
     log("INFO", "Executing FFmpeg render pipeline...")
 
+    base = "[1:v]crop=ih*(9/16):ih,scale=1080:1920[bg];[0:v]scale=1620:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    filters = []
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
         if fonts_dir and os.path.isdir(fonts_dir):
             escaped_fonts_dir = escape_filter_path(fonts_dir)
-            chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}:fontsdir={escaped_fonts_dir}"
+            filters.append(f"ass={escaped_ass}:fontsdir={escaped_fonts_dir}")
         else:
             if fonts_dir:
                 log("WARN", f"fonts_dir '{fonts_dir}' not found, falling back to system fonts.")
-            chain = f"[1:v]crop=ih*(9/16):ih,scale=1080:1920,ass={escaped_ass}"
-    else:
-        chain = "[1:v]crop=ih*(9/16):ih,scale=1080:1920"
-
+            filters.append(f"ass={escaped_ass}")
     if WATERMARK_TEXT:
         escaped_wm = escape_drawtext(WATERMARK_TEXT)
-        chain += (
-            f",drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
+        filters.append(
+            f"drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
             "borderw=1:bordercolor=black@0.5:x=(w-tw)/2:y=(h-th)/2+100"
         )
+    chain = base + ("," + ",".join(filters) if filters else "")
 
     events = [e for e in (sticker_events or []) if e.get("path") and os.path.exists(e["path"])]
     if events:

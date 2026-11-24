@@ -1,4 +1,4 @@
-from clipper.config import FONT_NAME, HOOK_FONTSIZE, WORDS_PER_CHUNK
+from clipper.config import FONT_NAME, WORDS_PER_CHUNK
 from clipper.utils import (
     escape_ass_text,
     format_ass_timestamp,
@@ -16,9 +16,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Karaoke,{font},70,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,0,5,10,10,10,1
-Style: HookBox,{font},70,&HFFFFFF,&HFFFFFF,&HFFFFFF,&HFFFFFF,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
-Style: HookText,{font},{hook_fontsize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,24,0,8,40,40,40,1
+Style: Karaoke,{font},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
+Style: HookText,{font},65,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,3,24,0,8,40,40,860,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -36,7 +35,7 @@ def create_ass_file(word_data: list, start_time: float, end_time: float, ass_pat
     ]
 
     duration = end_time - start_time
-    header = ASS_HEADER.format(font=FONT_NAME, hook_fontsize=HOOK_FONTSIZE)
+    header = ASS_HEADER.format(font=FONT_NAME)
     events = _build_hook_events(hook_text, duration) if hook_text else []
     events.extend(_build_karaoke_events(word_data, start_time, end_time, words_in_range))
 
@@ -54,9 +53,10 @@ def _build_hook_events(hook_text: str, duration: float) -> list:
     ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
     hook_end = format_ass_timestamp(duration)
 
+    # \pos overrides style MarginV; 860 sits slightly above the 960 vertical midpoint.
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an8\\pos(540,90)\\q2}}{ass_text}"
+        f"{{\\an8\\pos(540,400)\\q2}}{ass_text}"
     ]
 
 
