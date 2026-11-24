@@ -14,7 +14,6 @@ from clipper.utils import log
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast (fully offline).")
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
-    p.add_argument("--test", type=float, help="Render first N seconds directly, for quick testing", default=None)
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     return p.parse_args()
@@ -29,7 +28,7 @@ def main():
         if isinstance(bd, list) and bd:
             input_video = bd[0].get("input")
 
-    render_mode = args.clip is not None or args.test is not None
+    render_mode = args.clip is not None
 
     if not os.path.exists(input_video):
         log("ERROR", f"Input file '{input_video}' not found.")
@@ -66,7 +65,6 @@ def main():
     word_transcript_file = os.path.join("./input", f"{base_name}.json")
 
     try:
-        test_duration = args.test
         manual_start = None
         manual_end = None
 
@@ -85,14 +83,12 @@ def main():
                 log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
                 sys.exit(1)
 
-        load_max_duration = test_duration if (manual_start is None and batch_clips is None) else None
-
          # Auto-detect cached transcripts
         if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
             log("INFO", f"Found existing transcript: {transcript_file}")
             log("INFO", "Loading cached transcript...")
 
-            transcript = load_transcript_file(transcript_file, load_max_duration)
+            transcript = load_transcript_file(transcript_file)
 
             with open(word_transcript_file, "r", encoding="utf-8") as f:
                 word_data = json.load(f)
@@ -103,8 +99,7 @@ def main():
             log("INFO", "Transcript cache not found. Starting transcription...")
 
             transcript, word_data = transcribe_video(
-                input_video,
-                max_duration=load_max_duration
+                input_video
             )
 
             # Save transcript TXT
@@ -143,9 +138,8 @@ def main():
             start_time = manual_start
             end_time = manual_end
         else:
-            log("INFO", f"Test mode: rendering first {test_duration}s")
-            start_time = 0.0
-            end_time = test_duration
+            log("ERROR", "No clip range specified. Use --clip to render a clip.")
+            sys.exit(1)
 
         hook_text = args.hook if args.hook else None
         render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)

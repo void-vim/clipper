@@ -1,27 +1,22 @@
 [
   {
-    "input": "./input/Testing the Patience of Joe Biden’s Son for 14 Minutes.mp4",
+    "input": "./input/Cringy Looks Maxxer Cries During Interview.mp4",
     "batch": [
-  {
-    "start_time": 532.0,
-    "end_time": 660.0,
-    "hook": "The Only Person Who Stayed While Hunter Was Dying"
-  },
-  {
-    "start_time": 128.0,
-    "end_time": 241.0,
-    "hook": "Hunter Biden Says Birds Aren't Real"
-  },
-  {
-    "start_time": 317.0,
-    "end_time": 348.0,
-    "hook": "Hunter Explains Why He Wants to Fight Don Jr."
-  },
-  {
-    "start_time": 485.0,
-    "end_time": 525.0,
-    "hook": "Hunter Biden Thinks Alex Jones Is a Clone"
-  }
+      {
+        "start_time": 191.0,
+        "end_time": 278.0,
+        "hook": "His Ridiculous Tricks to Look Taller"
+      },
+      {
+        "start_time": 382.0,
+        "end_time": 416.0,
+        "hook": "He Tried Sperm Injections Under His Eyes"
+      },
+      {
+        "start_time": 654.0,
+        "end_time": 714.0,
+        "hook": "A Joke Pushes Him Into a Meltdown"
+      }
     ]  
   }
 ]

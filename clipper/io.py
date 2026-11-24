@@ -6,7 +6,7 @@ def get_transcript_paths(input_video: str):
     word_transcript_path = os.path.join("./input", f"{base_name}.json")
     return transcript_path, word_transcript_path
 
-def load_transcript_file(path: str, test_duration: float = None) -> list:
+def load_transcript_file(path: str) -> list:
     transcript = []
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
@@ -16,8 +16,6 @@ def load_transcript_file(path: str, test_duration: float = None) -> list:
             try:
                 time_part, text = line.split("] ", 1)
                 start_str, end_str = time_part[1:].split(" - ")
-                if test_duration is not None and float(start_str) > test_duration:
-                    break
                 transcript.append({
                     "start": float(start_str),
                     "end": float(end_str),

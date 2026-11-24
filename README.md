@@ -1,6 +1,6 @@
 # clipper-podcast
 
-Generate vertical short clips from podcast video + background footage. Fully offline.
+Generate vertical short clips from podcast video.
 
 ## Install
 
