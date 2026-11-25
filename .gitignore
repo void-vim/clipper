@@ -2,3 +2,8 @@ input/*
 !input/font/
 !input/sticker/
 output/
+batch.json
+upload.json
+client_secret.json
+token.json
+clipper/uploads_state.json

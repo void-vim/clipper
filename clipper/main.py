@@ -8,7 +8,20 @@ from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
 from clipper.transcriber import transcribe_video
 from clipper.clip import render_single_clip
+from clipper.uploader import schedule_youtube, schedule_meta
 from clipper.utils import log
+
+
+def _scan_output_clips():
+    """Return sorted list of .mp4 under OUTPUT_DIR."""
+    clips = []
+    if not os.path.isdir(OUTPUT_DIR):
+        return clips
+    for root, _, files in os.walk(OUTPUT_DIR):
+        for fname in files:
+            if fname.lower().endswith(".mp4"):
+                clips.append(os.path.join(root, fname))
+    return sorted(clips)
 
 
 def parse_args():
@@ -16,6 +29,7 @@ def parse_args():
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
+    p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
     return p.parse_args()
 
 
@@ -58,6 +72,8 @@ def main():
             log("INFO", f"Loaded {len(batch_clips)} clip(s) from batch file: {batch_file}")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    outputs = []
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
     default_transcript_path = os.path.join(OUTPUT_DIR, f"{base_name}.txt")
@@ -118,11 +134,14 @@ def main():
 
         if not render_mode:
             log("INFO", "Transcribe-only run complete.")
+            if args.upload:
+                for clip_path in _scan_output_clips():
+                    schedule_youtube(clip_path)
+                    schedule_meta(clip_path)
             return
 
         if batch_clips is not None:
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
-            outputs = []
             for i, (s, e, h) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
                 out = render_single_clip(input_video, base_name, word_data, s, e, h)
@@ -131,6 +150,10 @@ def main():
                     log("INFO", "Waiting 5s before next clip...")
                     time.sleep(5)
             log("INFO", f"Batch complete. {len(outputs)} clip(s) rendered.")
+            if args.upload:
+                for out in outputs:
+                    schedule_youtube(out)
+                    schedule_meta(out)
             return
 
         if manual_start is not None:
@@ -142,10 +165,17 @@ def main():
             sys.exit(1)
 
         hook_text = args.hook if args.hook else None
-        render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)
+        out = render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)
+        outputs.append(out)
+        log("INFO", f"Render complete: {out}")
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)
+
+    if args.upload:
+        for out in outputs:
+            schedule_youtube(out)
+            schedule_meta(out)
 
 
 if __name__ == "__main__":

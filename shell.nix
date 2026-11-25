@@ -16,7 +16,7 @@ pkgs.mkShell {
       python -m venv .venv
       echo "[INFO] Installing faster-whisper..."
       .venv/bin/pip install --upgrade pip
-      .venv/bin/pip install faster-whisper
+      .venv/bin/pip install faster-whisper google-api-python-client google-auth-oauthlib requests
     fi
     source .venv/bin/activate
 

@@ -1,0 +1,42 @@
+[
+  {
+    "input": "./input/Chael Sonnen Threatens To Beat The Sh_t Out Of Matan.mp4",
+    "batch": [
+      {
+        "start_time": 751.0,
+        "end_time": 821.0,
+        "hook": "He Robbed Banks and Calls Himself Robin Hood"
+      },
+      {
+        "start_time": 1205.0,
+        "end_time": 1279.0,
+        "hook": "A Minecraft Easter Egg Sparks Four-Way Threats"
+      },
+      {
+        "start_time": 1913.0,
+        "end_time": 1990.0,
+        "hook": "Would Becoming a Burger Upset You?"
+      },
+      {
+        "start_time": 2132.0,
+        "end_time": 2208.0,
+        "hook": "He Insists He Could Beat a Gorilla"
+      },
+      {
+        "start_time": 2208.0,
+        "end_time": 2295.0,
+        "hook": "His Wrestling Coach Choked Out a Bear"
+      },
+      {
+        "start_time": 2525.0,
+        "end_time": 2606.0,
+        "hook": "Arman's Dating Advice: It Doesn't Matter What You Like"
+      },
+      {
+        "start_time": 2732.0,
+        "end_time": 2784.0,
+        "hook": "They'd Save Fish but Allow Abortion"
+      }
+    ]  
+  }
+]
