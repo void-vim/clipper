@@ -44,6 +44,26 @@ def create_ass_file(word_data: list, start_time: float, end_time: float, ass_pat
         f.write("\n".join(events))
         f.write("\n")
 
+def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
+    log("INFO", f"Writing thumbnail hook ASS file to: {ass_path}")
+
+    header = ASS_HEADER.format(font=FONT_NAME)
+    if hook_text:
+        wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
+        ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
+        hook_end = format_ass_timestamp(duration)
+        # \an5 centers horizontally and vertically at (540, 960) across the 1080x1920 stack.
+        events = [
+            f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
+            f"{{\\an5\\pos(540,960)\\q2}}{ass_text}"
+        ]
+    else:
+        events = []
+
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write(header)
+        f.write("\n".join(events))
+        f.write("\n")
 
 def _build_hook_events(hook_text: str, duration: float) -> list:
     if not hook_text:

@@ -195,6 +195,69 @@ def pick_sticker(text: str):
                 return path
     return None
 
+def render_thumbnail(input_vid: str, top_start: float, bottom_start: float,
+                     out_img: str, hook_ass_file: str = None, ass_file: str = None):
+    log("INFO", "Executing FFmpeg thumbnail render...")
+
+    filter_parts = [
+        "[0:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[top]",
+        "[1:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[bot]",
+        "[top][bot]vstack=inputs=2[stacked]",
+    ]
+
+    last_label = "stacked"
+    if ass_file:
+        escaped_ass = escape_filter_path(ass_file)
+        filter_parts.append(f"[{last_label}]ass={escaped_ass}[with_ass]")
+        last_label = "with_ass"
+
+    if hook_ass_file:
+        escaped_hook_ass = escape_filter_path(hook_ass_file)
+        filter_parts.append(f"[{last_label}]ass={escaped_hook_ass}[with_hook]")
+        last_label = "with_hook"
+
+    if WATERMARK_TEXT:
+        escaped_wm = escape_drawtext(WATERMARK_TEXT)
+        filter_parts.append(
+            f"[{last_label}]drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
+            "borderw=1:bordercolor=black@0.5:x=(w-tw)/2:y=(h-th)/2+100[with_wm]"
+        )
+        last_label = "with_wm"
+
+    filter_parts.append(f"[{last_label}]copy[v]")
+    filter_complex = ";".join(filter_parts)
+
+    cmd = [
+        "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
+        "-ss", str(top_start), "-i", input_vid,
+        "-ss", str(bottom_start), "-i", input_vid,
+        "-filter_complex", filter_complex,
+        "-map", "[v]",
+        "-frames:v", "1",
+        out_img,
+    ]
+    _run_ffmpeg(cmd, "FFmpeg thumbnail render failed")
+
+def _run_ffmpeg(cmd: list[str], error_msg: str):
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    ffmpeg_output = []
+    for line in proc.stdout:
+        line = line.rstrip()
+        ffmpeg_output.append(line)
+    proc.wait()
+    full_output = "\n".join(ffmpeg_output)
+
+    if proc.returncode != 0:
+        log("ERROR", f"{error_msg} (exit code {proc.returncode})")
+        log("ERROR", full_output[-3000:])
+        raise RuntimeError(error_msg)
+
+    output_lower = full_output.lower()
+    if any(k in output_lower for k in ["fontselect", "glyph not found", "cannot find font"]):
+        log("WARN", "FFmpeg reported possible font issues:")
+        for line in ffmpeg_output:
+            if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
+                log("WARN", line)
 
 def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
                    ass_file: str, out_file: str,

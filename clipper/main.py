@@ -2,10 +2,13 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time
 
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
+from clipper.renderer import render_thumbnail
+from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.clip import render_single_clip
 from clipper.uploader import schedule_youtube, schedule_meta
@@ -24,11 +27,35 @@ def _scan_output_clips():
     return sorted(clips)
 
 
+def _thumbnail_path_for(clip_path: str) -> str:
+    base, _ = os.path.splitext(clip_path)
+    return f"{base}_thumb.png"
+
+
+def _render_clip_thumbnail(input_video: str, clip_out: str, top_start: float,
+                           bottom_start: float, hook_text: str = None):
+    thumb_out = _thumbnail_path_for(clip_out)
+    hook_ass_path = None
+    if hook_text:
+        fd, hook_ass_path = tempfile.mkstemp(suffix=".ass")
+        os.close(fd)
+        create_hook_ass_file(hook_text, hook_ass_path)
+
+    try:
+        render_thumbnail(input_video, top_start, bottom_start, thumb_out, hook_ass_file=hook_ass_path)
+    finally:
+        if hook_ass_path and os.path.exists(hook_ass_path):
+            os.remove(hook_ass_path)
+
+    log("INFO", f"Thumbnail saved to: {thumb_out}")
+
+
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast (fully offline).")
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
+    p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
     return p.parse_args()
 
@@ -55,16 +82,22 @@ def main():
             batch_data = json.load(f)
         if isinstance(batch_data, list):
             for entry in batch_data:
-                if entry.get("input") == input_video or os.path.abspath(entry.get("input","")) == os.path.abspath(input_video):
+                if entry.get("input") == input_video or os.path.abspath(entry.get("input", "")) == os.path.abspath(input_video):
                     items = entry.get("batch", [])
                     batch_clips = []
                     for item in items:
                         if "start_time" not in item or "end_time" not in item:
                             continue
+                        thumb_bot = (
+                            float(item["thumb_bottom_time"])
+                            if item.get("thumb_bottom_time") is not None
+                            else float(item["end_time"])
+                        )
                         batch_clips.append((
                             float(item["start_time"]),
                             float(item["end_time"]),
-                            (item.get("hook") or "").strip() or None
+                            (item.get("hook") or "").strip() or None,
+                            thumb_bot,
                         ))
                     break
         if batch_clips:
@@ -99,7 +132,6 @@ def main():
                 log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
                 sys.exit(1)
 
-         # Auto-detect cached transcripts
         if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
             log("INFO", f"Found existing transcript: {transcript_file}")
             log("INFO", "Loading cached transcript...")
@@ -118,14 +150,12 @@ def main():
                 input_video
             )
 
-            # Save transcript TXT
             with open(transcript_file, "w", encoding="utf-8") as f:
                 for item in transcript:
                     f.write(
                         f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
                     )
 
-            # Save word-level JSON
             with open(word_transcript_file, "w", encoding="utf-8") as f:
                 json.dump(word_data, f, ensure_ascii=False, indent=2)
 
@@ -142,9 +172,10 @@ def main():
 
         if batch_clips is not None:
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
-            for i, (s, e, h) in enumerate(batch_clips, start=1):
+            for i, (s, e, h, bot_t) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
                 out = render_single_clip(input_video, base_name, word_data, s, e, h)
+                _render_clip_thumbnail(input_video, out, s, bot_t, hook_text=h)
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
@@ -165,7 +196,9 @@ def main():
             sys.exit(1)
 
         hook_text = args.hook if args.hook else None
+        bot_t = args.thumb_bottom if args.thumb_bottom is not None else end_time
         out = render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)
+        _render_clip_thumbnail(input_video, out, start_time, bot_t, hook_text=hook_text)
         outputs.append(out)
         log("INFO", f"Render complete: {out}")
     except Exception as err:
