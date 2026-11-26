@@ -32,17 +32,33 @@ def _thumbnail_path_for(clip_path: str) -> str:
     return f"{base}_thumb.png"
 
 
-def _render_clip_thumbnail(input_video: str, clip_out: str, top_start: float,
-                           bottom_start: float, hook_text: str = None):
+def _render_clip_thumbnail(
+    input_video: str,
+    clip_out: str,
+    top_start: float,
+    bottom_start: float,
+    hook_text: str = None,
+    mode: str = "normal",
+    facecam_crop: dict = None,
+):
     thumb_out = _thumbnail_path_for(clip_out)
     hook_ass_path = None
+
     if hook_text:
         fd, hook_ass_path = tempfile.mkstemp(suffix=".ass")
         os.close(fd)
         create_hook_ass_file(hook_text, hook_ass_path)
 
     try:
-        render_thumbnail(input_video, top_start, bottom_start, thumb_out, hook_ass_file=hook_ass_path)
+        render_thumbnail(
+            input_vid=input_video,
+            top_start=top_start,
+            bottom_start=bottom_start,
+            out_img=thumb_out,
+            hook_ass_file=hook_ass_path,
+            mode=mode,
+            facecam_crop=facecam_crop,
+        )
     finally:
         if hook_ass_path and os.path.exists(hook_ass_path):
             os.remove(hook_ass_path)
@@ -205,7 +221,15 @@ def main():
                     mode=batch_mode,
                     facecam_crop=batch_facecam_crop,
                 )
-                _render_clip_thumbnail(input_video, out, s, bot_t, hook_text=h)
+                _render_clip_thumbnail(
+                    input_video,
+                    out,
+                    s,
+                    bot_t,
+                    hook_text=h,
+                    mode=batch_mode,
+                    facecam_crop=batch_facecam_crop,
+                )
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
@@ -233,7 +257,15 @@ def main():
             mode=args.mode,
             facecam_crop=facecam_crop,
         )
-        _render_clip_thumbnail(input_video, out, start_time, bot_t, hook_text=hook_text)
+        _render_clip_thumbnail(
+            input_video,
+            out,
+            start_time,
+            bot_t,
+            hook_text=hook_text,
+            mode=args.mode,
+            facecam_crop=facecam_crop,
+        )
         outputs.append(out)
         log("INFO", f"Render complete: {out}")
     except Exception as err:

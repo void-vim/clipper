@@ -195,32 +195,75 @@ def pick_sticker(text: str):
                 return path
     return None
 
-def render_thumbnail(input_vid: str, top_start: float, bottom_start: float,
-                     out_img: str, hook_ass_file: str = None, ass_file: str = None):
-    log("INFO", "Executing FFmpeg thumbnail render...")
 
-    filter_parts = [
-        "[0:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[top]",
-        "[1:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[bot]",
-        "[top][bot]vstack=inputs=2[stacked]",
-    ]
+def render_thumbnail(
+    input_vid: str,
+    top_start: float,
+    bottom_start: float,
+    out_img: str,
+    hook_ass_file: str = None,
+    ass_file: str = None,
+    mode: str = "normal",
+    facecam_crop: dict = None,
+):
+    log("INFO", f"Executing FFmpeg thumbnail render ({mode})...")
+
+    if mode not in ("normal", "streamer"):
+        raise ValueError(f"Unsupported thumbnail mode: {mode}")
+
+    if mode == "streamer":
+        x, y, w, h = _validate_facecam_crop(facecam_crop)
+
+        filter_parts = [
+            # Gameplay: top half.
+            "[0:v]"
+            "scale=1080:960:force_original_aspect_ratio=increase,"
+            "crop=1080:960,"
+            "setsar=1[top]",
+
+            # Facecam: bottom half, using the same crop as the video.
+            "[1:v]"
+            f"crop=w=iw*{w:.8f}:h=ih*{h:.8f}:"
+            f"x=iw*{x:.8f}:y=ih*{y:.8f},"
+            "scale=1080:960:force_original_aspect_ratio=increase,"
+            "crop=1080:960,"
+            "setsar=1[bot]",
+
+            "[top][bot]vstack=inputs=2[stacked]",
+        ]
+
+    else:
+        # Original normal-mode thumbnail composition.
+        filter_parts = [
+            "[0:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[top]",
+            "[1:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[bot]",
+            "[top][bot]vstack=inputs=2[stacked]",
+        ]
 
     last_label = "stacked"
+
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
-        filter_parts.append(f"[{last_label}]ass={escaped_ass}[with_ass]")
+        filter_parts.append(
+            f"[{last_label}]ass={escaped_ass}[with_ass]"
+        )
         last_label = "with_ass"
 
+    # Hook remains on the thumbnail.
     if hook_ass_file:
         escaped_hook_ass = escape_filter_path(hook_ass_file)
-        filter_parts.append(f"[{last_label}]ass={escaped_hook_ass}[with_hook]")
+        filter_parts.append(
+            f"[{last_label}]ass={escaped_hook_ass}[with_hook]"
+        )
         last_label = "with_hook"
 
     if WATERMARK_TEXT:
         escaped_wm = escape_drawtext(WATERMARK_TEXT)
         filter_parts.append(
-            f"[{last_label}]drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
-            "borderw=1:bordercolor=black@0.5:x=(w-tw)/2:y=(h-th)/2+100[with_wm]"
+            f"[{last_label}]drawtext=text='{escaped_wm}':"
+            "fontcolor=white@0.6:fontsize=32:"
+            "borderw=1:bordercolor=black@0.5:"
+            "x=(w-tw)/2:y=(h-th)/2+100[with_wm]"
         )
         last_label = "with_wm"
 
@@ -236,6 +279,7 @@ def render_thumbnail(input_vid: str, top_start: float, bottom_start: float,
         "-frames:v", "1",
         out_img,
     ]
+
     _run_ffmpeg(cmd, "FFmpeg thumbnail render failed")
 
 def _run_ffmpeg(cmd: list[str], error_msg: str):

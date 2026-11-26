@@ -13,6 +13,10 @@ def render_single_clip(
     hook_text,
     mode="normal",
     facecam_crop=None,):
+    mode = (mode or "normal").strip().lower()
+
+    log("INFO", f"Clip rendering mode: {mode}")
+    log("INFO", f"Hook text for video: {None if mode == 'streamer' else hook_text}")
 
     duration = end_time - start_time
     clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
@@ -28,7 +32,14 @@ def render_single_clip(
     output_clip = os.path.join(video_output_dir, f"{output_name}.mp4")
     temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
-    create_ass_file(word_data, start_time, end_time, temp_ass_file, hook_text=hook_text)
+    create_ass_file(
+        word_data,
+        start_time,
+        end_time,
+        temp_ass_file,
+        hook_text=None if mode == "streamer" else hook_text,
+        center_karaoke=(mode == "streamer"),
+    )
 
     with open(temp_ass_file, "r", encoding="utf-8") as f:
         ass_content = f.read()

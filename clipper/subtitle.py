@@ -1,3 +1,4 @@
+
 from clipper.config import FONT_NAME, WORDS_PER_CHUNK
 from clipper.utils import (
     escape_ass_text,
@@ -24,35 +25,55 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 
-def create_ass_file(word_data: list, start_time: float, end_time: float, ass_path: str, hook_text: str = None):
-    log("INFO", f"Writing karaoke ASS subtitle file to: {ass_path}")
+def create_ass_file(
+    word_data,
+    start_time,
+    end_time,
+    output_path,
+    hook_text=None,
+    center_karaoke=False,
+):
+    log("INFO", f"Writing karaoke ASS subtitle file to: {output_path}")
 
     if hook_text:
         hook_text = hook_text.upper()
 
     words_in_range = [
-        w for w in word_data if w["end"] > start_time and w["start"] < end_time
+        w for w in word_data
+        if w["end"] > start_time and w["start"] < end_time
     ]
 
     duration = end_time - start_time
     header = ASS_HEADER.format(font=FONT_NAME)
-    events = _build_hook_events(hook_text, duration) if hook_text else []
-    events.extend(_build_karaoke_events(word_data, start_time, end_time, words_in_range))
 
-    with open(ass_path, "w", encoding="utf-8") as f:
+    events = _build_hook_events(hook_text, duration) if hook_text else []
+
+    events.extend(
+        _build_karaoke_events(
+            word_data,
+            start_time,
+            end_time,
+            words_in_range,
+            center=center_karaoke,
+        )
+    )
+
+    with open(output_path, "w", encoding="utf-8") as f:
         f.write(header)
         f.write("\n".join(events))
         f.write("\n")
+
 
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
     log("INFO", f"Writing thumbnail hook ASS file to: {ass_path}")
 
     header = ASS_HEADER.format(font=FONT_NAME)
+
     if hook_text:
         wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
         ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
         hook_end = format_ass_timestamp(duration)
-        # \an5 centers horizontally and vertically at (540, 960) across the 1080x1920 stack.
+
         events = [
             f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
             f"{{\\an5\\pos(540,960)\\q2}}{ass_text}"
@@ -65,6 +86,7 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
         f.write("\n".join(events))
         f.write("\n")
 
+
 def _build_hook_events(hook_text: str, duration: float) -> list:
     if not hook_text:
         return []
@@ -73,35 +95,65 @@ def _build_hook_events(hook_text: str, duration: float) -> list:
     ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
     hook_end = format_ass_timestamp(duration)
 
-    # \pos overrides style MarginV; 860 sits slightly above the 960 vertical midpoint.
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
         f"{{\\an8\\pos(540,400)\\q2}}{ass_text}"
     ]
 
 
-def _build_karaoke_events(word_data: list, start_time: float, end_time: float, words_in_range: list) -> list:
+def _build_karaoke_events(
+    word_data: list,
+    start_time: float,
+    end_time: float,
+    words_in_range: list,
+    center=False,
+) -> list:
     events = []
+
+    # Streamer mode: center at the boundary between gameplay and facecam.
+    position_tag = r"{\an5\pos(540,960)}" if center else ""
+
     for i in range(0, len(words_in_range), WORDS_PER_CHUNK):
         chunk = words_in_range[i:i + WORDS_PER_CHUNK]
+
         if not chunk:
             continue
+
         for j, active_word in enumerate(chunk):
             rel_start = max(0.0, active_word["start"] - start_time)
-            next_start = chunk[j + 1]["start"] if j + 1 < len(chunk) else active_word["end"]
-            rel_end = max(rel_start, min(end_time - start_time, next_start - start_time))
+
+            next_start = (
+                chunk[j + 1]["start"]
+                if j + 1 < len(chunk)
+                else active_word["end"]
+            )
+
+            rel_end = max(
+                rel_start,
+                min(end_time - start_time, next_start - start_time),
+            )
 
             parts = []
+
             for k, w in enumerate(chunk):
                 word_text = escape_ass_text(w["text"]).upper()
+
                 if k == j:
-                    parts.append(f"{{\\c&H0000FFFF&\\fs60}}{word_text}{{\\r}}")
+                    parts.append(
+                        f"{{\\c&H0000FFFF&\\fs60}}"
+                        f"{word_text}"
+                        f"{{\\c&H00FFFFFF&\\fs50}}"
+                    )
                 else:
                     parts.append(word_text)
-            line_text = " ".join(parts)
+
+            line_text = position_tag + " ".join(parts)
 
             events.append(
-                f"Dialogue: 0,{format_ass_timestamp(rel_start)},{format_ass_timestamp(rel_end)},"
+                f"Dialogue: 0,"
+                f"{format_ass_timestamp(rel_start)},"
+                f"{format_ass_timestamp(rel_end)},"
                 f"Karaoke,,0,0,0,,{line_text}"
             )
+
     return events
