@@ -102,7 +102,6 @@ def main():
                     break
         if batch_clips:
             render_mode = True
-            log("INFO", f"Loaded {len(batch_clips)} clip(s) from batch file: {batch_file}")
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -134,18 +133,13 @@ def main():
 
         if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
             log("INFO", f"Found existing transcript: {transcript_file}")
-            log("INFO", "Loading cached transcript...")
 
             transcript = load_transcript_file(transcript_file)
 
             with open(word_transcript_file, "r", encoding="utf-8") as f:
                 word_data = json.load(f)
 
-            log("INFO", f"Loaded {len(transcript)} transcript segments, {len(word_data)} words.")
-
         else:
-            log("INFO", "Transcript cache not found. Starting transcription...")
-
             transcript, word_data = transcribe_video(
                 input_video
             )
