@@ -5,18 +5,17 @@ import sys
 import tempfile
 import time
 
+from clipper.clip import render_single_clip
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
 from clipper.renderer import render_thumbnail
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
-from clipper.clip import render_single_clip
-from clipper.uploader import schedule_youtube, schedule_meta
+from clipper.uploader import schedule_meta, schedule_youtube
 from clipper.utils import log
 
 
 def _scan_output_clips():
-    """Return sorted list of .mp4 under OUTPUT_DIR."""
     clips = []
     if not os.path.isdir(OUTPUT_DIR):
         return clips
@@ -66,6 +65,38 @@ def _render_clip_thumbnail(
     log("INFO", f"Thumbnail saved to: {thumb_out}")
 
 
+def _validate_crop_dict(crop):
+    if not isinstance(crop, dict):
+        raise ValueError("Streamer mode requires facecam_crop object.")
+
+    required = ("x", "y", "width", "height")
+    if not all(key in crop for key in required):
+        raise ValueError("facecam_crop must contain x, y, width, height.")
+
+    try:
+        x = float(crop["x"])
+        y = float(crop["y"])
+        w = float(crop["width"])
+        h = float(crop["height"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("facecam_crop values must be numeric.") from exc
+
+    if x < 0.0 or y < 0.0 or x >= 1.0 or y >= 1.0 or w <= 0.0 or h <= 0.0:
+        raise ValueError(
+            f"Facecam coordinates must fit inside the source video (0.0-1.0), got: {crop}"
+        )
+
+    w = min(w, 1.0 - x)
+    h = min(h, 1.0 - y)
+
+    if w <= 0.0 or h <= 0.0:
+        raise ValueError(
+            f"Facecam coordinates must fit inside the source video (0.0-1.0), got: {crop}"
+        )
+
+    return {"x": x, "y": y, "width": w, "height": h}
+
+
 def parse_args():
     p = argparse.ArgumentParser(description="Generate vertical short clip from podcast (fully offline).")
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
@@ -73,42 +104,40 @@ def parse_args():
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
-    p.add_argument( "--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
-    p.add_argument( "--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
+    p.add_argument("--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
+    p.add_argument("--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
     return p.parse_args()
 
 
 def main():
     args = parse_args()
-    if args.mode == "streamer":
+    cli_mode = (args.mode or "normal").strip().lower()
+
+    if cli_mode == "streamer":
         if not args.facecam_crop:
             log("ERROR", "Streamer mode requires --facecam-crop X Y W H")
             sys.exit(1)
-
         x, y, w, h = args.facecam_crop
-
-        if (
-            x < 0 or y < 0 or w <= 0 or h <= 0
-            or x + w > 1 or y + h > 1
-        ):
-            log("ERROR", "Invalid facecam crop coordinates.")
+        try:
+            cli_facecam_crop = _validate_crop_dict({"x": x, "y": y, "width": w, "height": h})
+        except ValueError as err:
+            log("ERROR", str(err))
             sys.exit(1)
-
-        facecam_crop = {
-            "x": x,
-            "y": y,
-            "width": w,
-            "height": h,
-        }
     else:
-        facecam_crop = None
+        cli_facecam_crop = None
 
     input_video = args.input
-    if not input_video and os.path.exists("batch.json"):
-        with open("batch.json", "r", encoding="utf-8") as f:
-            bd = json.load(f)
-        if isinstance(bd, list) and bd:
-            input_video = bd[0].get("input")
+    batch_data = None
+    batch_file = "batch.json"
+    if os.path.exists(batch_file):
+        with open(batch_file, "r", encoding="utf-8") as f:
+            batch_data = json.load(f)
+        if not input_video and isinstance(batch_data, list) and batch_data:
+            input_video = batch_data[0].get("input")
+
+    if not input_video:
+        log("ERROR", "No input video provided. Use --input or provide batch.json.")
+        sys.exit(1)
 
     render_mode = args.clip is not None
 
@@ -117,30 +146,31 @@ def main():
         sys.exit(1)
 
     batch_clips = None
-    batch_file = "batch.json"
-    if os.path.exists(batch_file):
-        with open(batch_file, "r", encoding="utf-8") as f:
-            batch_data = json.load(f)
-        if isinstance(batch_data, list):
-            for entry in batch_data:
-                if entry.get("input") == input_video or os.path.abspath(entry.get("input", "")) == os.path.abspath(input_video):
-                    items = entry.get("batch", [])
-                    batch_clips = []
-                    for item in items:
-                        if "start_time" not in item or "end_time" not in item:
-                            continue
-                        thumb_bot = (
-                            float(item["thumb_bottom_time"])
-                            if item.get("thumb_bottom_time") is not None
-                            else float(item["end_time"])
-                        )
-                        batch_clips.append((
-                            float(item["start_time"]),
-                            float(item["end_time"]),
-                            (item.get("hook") or "").strip() or None,
-                            thumb_bot,
-                        ))
-                    break
+    matched_entry = None
+    if isinstance(batch_data, list):
+        for item_entry in batch_data:
+            entry_input = item_entry.get("input")
+            if entry_input == input_video or (
+                entry_input and os.path.abspath(entry_input) == os.path.abspath(input_video)
+            ):
+                matched_entry = item_entry
+                items = item_entry.get("batch", [])
+                batch_clips = []
+                for item in items:
+                    if "start_time" not in item or "end_time" not in item:
+                        continue
+                    thumb_bot = (
+                        float(item["thumb_bottom_time"])
+                        if item.get("thumb_bottom_time") is not None
+                        else float(item["end_time"])
+                    )
+                    batch_clips.append((
+                        float(item["start_time"]),
+                        float(item["end_time"]),
+                        (item.get("hook") or "").strip() or None,
+                        thumb_bot,
+                    ))
+                break
         if batch_clips:
             render_mode = True
 
@@ -149,7 +179,6 @@ def main():
     outputs = []
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    default_transcript_path = os.path.join(OUTPUT_DIR, f"{base_name}.txt")
     transcript_file = os.path.join("./input", f"{base_name}.txt")
     word_transcript_file = os.path.join("./input", f"{base_name}.json")
 
@@ -174,26 +203,16 @@ def main():
 
         if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
             log("INFO", f"Found existing transcript: {transcript_file}")
-
             transcript = load_transcript_file(transcript_file)
-
             with open(word_transcript_file, "r", encoding="utf-8") as f:
                 word_data = json.load(f)
-
         else:
-            transcript, word_data = transcribe_video(
-                input_video
-            )
-
+            transcript, word_data = transcribe_video(input_video)
             with open(transcript_file, "w", encoding="utf-8") as f:
                 for item in transcript:
-                    f.write(
-                        f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n"
-                    )
-
+                    f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")
             with open(word_transcript_file, "w", encoding="utf-8") as f:
                 json.dump(word_data, f, ensure_ascii=False, indent=2)
-
             log("INFO", f"Transcript saved to: {transcript_file}")
             log("INFO", f"Word transcript saved to: {word_transcript_file}")
 
@@ -205,10 +224,17 @@ def main():
                     schedule_meta(clip_path)
             return
 
-        if batch_clips is not None:
+        if batch_clips is not None and matched_entry is not None:
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
-            batch_mode = entry.get("mode", "normal")
-            batch_facecam_crop = entry.get("facecam_crop")
+            batch_mode = (matched_entry.get("mode") or cli_mode or "normal").strip().lower()
+            raw_batch_crop = matched_entry.get("facecam_crop")
+            if batch_mode == "streamer":
+                batch_facecam_crop = _validate_crop_dict(
+                    raw_batch_crop if raw_batch_crop is not None else cli_facecam_crop
+                )
+            else:
+                batch_facecam_crop = None
+
             for i, (s, e, h, bot_t) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
                 out = render_single_clip(
@@ -254,8 +280,8 @@ def main():
         out = render_single_clip(
             input_video, base_name, word_data,
             start_time, end_time, hook_text,
-            mode=args.mode,
-            facecam_crop=facecam_crop,
+            mode=cli_mode,
+            facecam_crop=cli_facecam_crop,
         )
         _render_clip_thumbnail(
             input_video,
@@ -263,8 +289,8 @@ def main():
             start_time,
             bot_t,
             hook_text=hook_text,
-            mode=args.mode,
-            facecam_crop=facecam_crop,
+            mode=cli_mode,
+            facecam_crop=cli_facecam_crop,
         )
         outputs.append(out)
         log("INFO", f"Render complete: {out}")

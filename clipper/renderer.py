@@ -304,31 +304,39 @@ def _run_ffmpeg(cmd: list[str], error_msg: str):
                 log("WARN", line)
 
 def _validate_facecam_crop(facecam_crop):
+    log("DEBUG", f"Validating facecam_crop: {facecam_crop}")
+
     if not isinstance(facecam_crop, dict):
         raise ValueError("Streamer mode requires facecam_crop dictionary.")
 
     required = ("x", "y", "width", "height")
-
     if not all(key in facecam_crop for key in required):
+        raise ValueError("facecam_crop must contain x, y, width, height.")
+
+    try:
+        x = float(facecam_crop["x"])
+        y = float(facecam_crop["y"])
+        w = float(facecam_crop["width"])
+        h = float(facecam_crop["height"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("facecam_crop values must be numeric.") from exc
+
+    if x < 0.0 or y < 0.0 or x >= 1.0 or y >= 1.0 or w <= 0.0 or h <= 0.0:
         raise ValueError(
-            "facecam_crop must contain x, y, width, height."
+            f"Facecam coordinates must fit inside the source video (0.0-1.0), got: {facecam_crop}"
         )
 
-    x, y, w, h = (
-        float(facecam_crop["x"]),
-        float(facecam_crop["y"]),
-        float(facecam_crop["width"]),
-        float(facecam_crop["height"]),
-    )
+    if x + w > 1.0:
+        log("WARN", f"Clamping facecam width from {w} to {1.0 - x} to stay within frame.")
+        w = 1.0 - x
 
-    if (
-        x < 0 or y < 0
-        or w <= 0 or h <= 0
-        or x + w > 1
-        or y + h > 1
-    ):
+    if y + h > 1.0:
+        log("WARN", f"Clamping facecam height from {h} to {1.0 - y} to stay within frame.")
+        h = 1.0 - y
+
+    if w <= 0.0 or h <= 0.0:
         raise ValueError(
-            "Facecam coordinates must fit inside the source video (0.0-1.0)."
+            f"Facecam coordinates must fit inside the source video (0.0-1.0), got: {facecam_crop}"
         )
 
     return x, y, w, h
