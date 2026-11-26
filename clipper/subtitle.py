@@ -4,6 +4,7 @@ from clipper.utils import (
     escape_ass_text,
     format_ass_timestamp,
     log,
+    short_path,
     wrap_hook_text,
 )
 
@@ -33,7 +34,7 @@ def create_ass_file(
     hook_text=None,
     center_karaoke=False,
 ):
-    log("INFO", f"Writing karaoke ASS subtitle file to: {output_path}")
+    log("INFO", f"Writing karaoke ASS subtitle file to: {short_path(output_path)}")
 
     if hook_text:
         hook_text = hook_text.upper()
@@ -65,7 +66,7 @@ def create_ass_file(
 
 
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
-    log("INFO", f"Writing thumbnail hook ASS file to: {ass_path}")
+    log("INFO", f"Writing thumbnail hook ASS file to: {short_path(ass_path)}")
 
     header = ASS_HEADER.format(font=FONT_NAME)
 

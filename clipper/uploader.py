@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
-from clipper.utils import log
+from clipper.utils import log,short_path
 
 STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
 ET = ZoneInfo("America/New_York")
@@ -119,7 +119,7 @@ def schedule_youtube(clip_path, title=None, tags=None):
         return load_state()
     state = load_state()
     if is_uploaded(state, clip_path, "youtube"):
-        log("INFO", f"[youtube] already scheduled: {clip_path}")
+        log("INFO", f"[youtube] already scheduled: {short_path(clip_path)}")
         return state
     scheduled_for, state = next_publish_time(state, "youtube")
 
@@ -165,7 +165,7 @@ def schedule_youtube(clip_path, title=None, tags=None):
 
     state = record_upload(state, clip_path, "youtube", video_id, scheduled_for)
     save_state(state)
-    log("INFO", f"[youtube] scheduled {clip_path} -> {scheduled_for} (id={video_id})")
+    log("INFO", f"[youtube] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
     return state
 
 
@@ -175,7 +175,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
         return load_state()
     state = load_state()
     if is_uploaded(state, clip_path, "meta"):
-        log("INFO", f"[meta] already scheduled: {clip_path}")
+        log("INFO", f"[meta] already scheduled: {short_path(clip_path)}")
         return state
     scheduled_for, state = next_publish_time(state, "meta")
 
@@ -223,5 +223,5 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     video_id = f"fb:{fb_id} ig:{ig_id}"
     state = record_upload(state, clip_path, "meta", video_id, scheduled_for)
     save_state(state)
-    log("INFO", f"[meta] scheduled {clip_path} -> {scheduled_for} (id={video_id})")
+    log("INFO", f"[meta] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
     return state

@@ -1,3 +1,6 @@
+import os
+from pathlib import Path
+
 def log(level: str, message: str):
     print(f"[{level.upper()}] {message}")
 
@@ -50,3 +53,16 @@ def wrap_hook_text(text: str, max_chars_per_line: int = 20) -> str:
     if current:
         lines.append(" ".join(current))
     return "\n".join(lines)
+
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+
+def short_path(path: str) -> str:
+    if not path:
+        return path
+    try:
+        rel = os.path.relpath(os.path.abspath(path), PROJECT_ROOT)
+        return rel if not rel.startswith("..") else path
+    except ValueError:
+        return path

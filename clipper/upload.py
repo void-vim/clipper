@@ -4,7 +4,7 @@ import sys
 
 from clipper.config import OUTPUT_DIR
 from clipper.uploader import schedule_youtube, schedule_meta
-from clipper.utils import log
+from clipper.utils import log,short_path
 
 UPLOAD_FILE = "upload.json"
 
@@ -45,7 +45,7 @@ def main():
     log("INFO", f"Found {len(clips)} clip(s) to schedule.")
     for clip_path, title, tags in clips:
         if not os.path.exists(clip_path):
-            log("WARN", f"Clip not found, skipping: {clip_path}")
+            log("WARN", f"Clip not found, skipping: {short_path(clip_path)}")
             continue
         schedule_youtube(clip_path, title=title, tags=tags)
         schedule_meta(clip_path, caption=title, tags=tags)

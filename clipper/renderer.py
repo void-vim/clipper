@@ -6,7 +6,7 @@ import tempfile
 
 
 from clipper.config import WATERMARK_TEXT
-from clipper.utils import escape_drawtext, escape_filter_path, log
+from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
 
@@ -201,7 +201,7 @@ def pick_sticker(text: str):
 
 def prepend_thumbnail_to_video(video_path: str, thumb_path: str, duration: float = 0.2):
     if not os.path.exists(thumb_path):
-        log("WARN", f"Thumbnail not found for burn-in: {thumb_path}")
+        log("WARN", f"Thumbnail not found for burn-in: {short_path(thumb_path) }")
         return
 
     tmp_out = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
@@ -228,7 +228,7 @@ def prepend_thumbnail_to_video(video_path: str, thumb_path: str, duration: float
         _run_ffmpeg(cmd, "FFmpeg thumbnail prepend failed")
         shutil.move(tmp_out, video_path)
         os.remove(thumb_path)
-        log("INFO", f"Prepended and removed thumbnail {thumb_path} for {video_path}")
+        log("INFO", f"Prepended and removed thumbnail {short_path(thumb_path)} for {short_path(video_path)}")
     finally:
         if os.path.exists(tmp_out):
             os.remove(tmp_out)
@@ -561,4 +561,4 @@ def execute_ffmpeg(
 
     _run_ffmpeg(cmd, "FFmpeg render failed")
 
-    log("INFO", f"Rendered successfully: {out_file}")
+    log("INFO", f"Rendered successfully: {short_path(out_file)}")

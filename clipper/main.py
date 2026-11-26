@@ -12,7 +12,7 @@ from clipper.renderer import render_thumbnail,prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.uploader import schedule_meta, schedule_youtube
-from clipper.utils import log
+from clipper.utils import log,short_path
 
 
 def _scan_output_clips():
@@ -62,7 +62,7 @@ def _render_clip_thumbnail(
         if hook_ass_path and os.path.exists(hook_ass_path):
             os.remove(hook_ass_path)
 
-    log("INFO", f"Thumbnail saved to: {thumb_out}")
+    log("INFO", f"Thumbnail saved to: {short_path(thumb_out) }")
 
 
 def _validate_crop_dict(crop):
@@ -142,7 +142,7 @@ def main():
     render_mode = args.clip is not None
 
     if not os.path.exists(input_video):
-        log("ERROR", f"Input file '{input_video}' not found.")
+        log("ERROR", f"Input file '{short_path(input_video)}' not found.")
         sys.exit(1)
 
     batch_clips = None
@@ -295,7 +295,7 @@ def main():
         )
         prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
         outputs.append(out)
-        log("INFO", f"Render complete: {out}")
+        log("INFO", f"Render complete: {short_path(out) }")
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)
