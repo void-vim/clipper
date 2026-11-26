@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Facecam Crop Selector</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #181818;
+        color: white;
+        max-width: 1000px;
+        margin: 30px auto;
+        padding: 0 15px;
+    }
+
+    video {
+        display: block;
+        width: 100%;
+    }
+
+    #preview {
+        position: relative;
+        width: 100%;
+        margin-top: 15px;
+        cursor: crosshair;
+    }
+
+    canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+    }
+
+    input, button {
+        padding: 9px;
+        margin: 5px 0;
+    }
+
+    button {
+        cursor: pointer;
+    }
+
+    pre {
+        background: #252525;
+        padding: 15px;
+        overflow-x: auto;
+    }
+
+    .hint {
+        color: #aaa;
+        font-size: 13px;
+    }
+</style>
+</head>
+<body>
+
+<h2>Facecam Crop Selector</h2>
+
+<input type="file" id="file" accept="video/*">
+
+<div id="preview">
+    <video id="video" controls></video>
+    <canvas id="canvas"></canvas>
+</div>
+
+<p class="hint">
+    Drag to create a selection. Drag inside it to move.
+    Drag the bottom-right corner to resize.
+</p>
+
+<button id="reset">Reset selection</button>
+
+<h3>Crop coordinates</h3>
+<pre id="output">Select a video first.</pre>
+
+<button id="copy">Copy JSON</button>
+
+<script>
+const fileInput = document.getElementById("file");
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const output = document.getElementById("output");
+
+let selection = null;
+let action = null;
+let startX = 0;
+let startY = 0;
+let original = null;
+
+fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    video.src = URL.createObjectURL(file);
+
+    video.onloadedmetadata = () => {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        selection = null;
+        draw();
+        updateOutput();
+    };
+});
+
+function getPosition(e) {
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+        x: (e.clientX - rect.left) * canvas.width / rect.width,
+        y: (e.clientY - rect.top) * canvas.height / rect.height
+    };
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!selection) return;
+
+    const { x, y, w, h } = selection;
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.clearRect(x, y, w, h);
+
+    ctx.strokeStyle = "#00ff88";
+    ctx.lineWidth = Math.max(2, canvas.width / 500);
+    ctx.strokeRect(x, y, w, h);
+
+    const size = Math.max(8, canvas.width / 100);
+
+    ctx.fillStyle = "#00ff88";
+    ctx.fillRect(x + w - size / 2, y + h - size / 2, size, size);
+}
+
+function updateOutput() {
+    if (!selection || !video.videoWidth) {
+        output.textContent = "No selection.";
+        return;
+    }
+
+    const crop = {
+        x: Number((selection.x / video.videoWidth).toFixed(5)),
+        y: Number((selection.y / video.videoHeight).toFixed(5)),
+        width: Number((selection.w / video.videoWidth).toFixed(5)),
+        height: Number((selection.h / video.videoHeight).toFixed(5))
+    };
+
+    output.textContent = JSON.stringify(crop, null, 2);
+}
+
+canvas.addEventListener("pointerdown", e => {
+    if (!video.videoWidth) return;
+
+    const p = getPosition(e);
+    const size = Math.max(12, canvas.width / 100);
+
+    startX = p.x;
+    startY = p.y;
+
+    if (selection) {
+        const s = selection;
+
+        if (
+            p.x >= s.x + s.w - size &&
+            p.x <= s.x + s.w + size &&
+            p.y >= s.y + s.h - size &&
+            p.y <= s.y + s.h + size
+        ) {
+            action = "resize";
+        } else if (
+            p.x >= s.x && p.x <= s.x + s.w &&
+            p.y >= s.y && p.y <= s.y + s.h
+        ) {
+            action = "move";
+        } else {
+            action = "create";
+        }
+    } else {
+        action = "create";
+    }
+
+    original = selection ? { ...selection } : null;
+
+    if (action === "create") {
+        selection = { x: p.x, y: p.y, w: 0, h: 0 };
+    }
+
+    canvas.setPointerCapture(e.pointerId);
+    draw();
+});
+
+canvas.addEventListener("pointermove", e => {
+    if (!action) return;
+
+    const p = getPosition(e);
+    const dx = p.x - startX;
+    const dy = p.y - startY;
+
+    if (action === "create") {
+        selection.x = Math.min(startX, p.x);
+        selection.y = Math.min(startY, p.y);
+        selection.w = Math.abs(dx);
+        selection.h = Math.abs(dy);
+    }
+
+    if (action === "move" && original) {
+        selection.x = Math.max(
+            0, Math.min(canvas.width - original.w, original.x + dx)
+        );
+        selection.y = Math.max(
+            0, Math.min(canvas.height - original.h, original.y + dy)
+        );
+    }
+
+    if (action === "resize" && original) {
+        selection.w = Math.max(
+            1, Math.min(canvas.width - original.x, original.w + dx)
+        );
+        selection.h = Math.max(
+            1, Math.min(canvas.height - original.y, original.h + dy)
+        );
+    }
+
+    draw();
+    updateOutput();
+});
+
+function stopAction() {
+    if (!action) return;
+
+    action = null;
+
+    if (selection && (selection.w < 2 || selection.h < 2)) {
+        selection = null;
+    }
+
+    draw();
+    updateOutput();
+}
+
+canvas.addEventListener("pointerup", stopAction);
+canvas.addEventListener("pointercancel", stopAction);
+
+document.getElementById("reset").addEventListener("click", () => {
+    selection = null;
+    draw();
+    updateOutput();
+});
+
+document.getElementById("copy").addEventListener("click", async () => {
+    if (!selection) return;
+
+    const crop = {
+        x: Number((selection.x / video.videoWidth).toFixed(5)),
+        y: Number((selection.y / video.videoHeight).toFixed(5)),
+        width: Number((selection.w / video.videoWidth).toFixed(5)),
+        height: Number((selection.h / video.videoHeight).toFixed(5))
+    };
+
+    await navigator.clipboard.writeText(JSON.stringify(crop, null, 2));
+    alert("Crop JSON copied!");
+});
+</script>
+
+</body>
+</html>

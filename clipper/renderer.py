@@ -259,84 +259,216 @@ def _run_ffmpeg(cmd: list[str], error_msg: str):
             if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
                 log("WARN", line)
 
-def execute_ffmpeg(input_vid: str, bg_vid: str, start: float, duration: float,
-                   ass_file: str, out_file: str,
-                   sticker_path: str = None, sticker_events: list = None):
-    log("INFO", "Executing FFmpeg render pipeline...")
+def _validate_facecam_crop(facecam_crop):
+    if not isinstance(facecam_crop, dict):
+        raise ValueError("Streamer mode requires facecam_crop dictionary.")
 
-    # Always use the input video as the background: zoom to cover 1080x1920 then blur.
-    base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920[bg];[bg]drawbox=0:0:iw:ih:black@0.4:t=fill[bg_dark];[0:v]scale=1620:-2[fg];[bg_dark][fg]overlay=(W-w)/2:(H-h)/2"
-    filters = []
+    required = ("x", "y", "width", "height")
+
+    if not all(key in facecam_crop for key in required):
+        raise ValueError(
+            "facecam_crop must contain x, y, width, height."
+        )
+
+    x, y, w, h = (
+        float(facecam_crop["x"]),
+        float(facecam_crop["y"]),
+        float(facecam_crop["width"]),
+        float(facecam_crop["height"]),
+    )
+
+    if (
+        x < 0 or y < 0
+        or w <= 0 or h <= 0
+        or x + w > 1
+        or y + h > 1
+    ):
+        raise ValueError(
+            "Facecam coordinates must fit inside the source video (0.0-1.0)."
+        )
+
+    return x, y, w, h
+
+def execute_ffmpeg(
+    input_vid: str,
+    bg_vid: str,
+    start: float,
+    duration: float,
+    ass_file: str,
+    out_file: str,
+    sticker_path: str = None,
+    sticker_events: list = None,
+    mode: str = "normal",
+    facecam_crop: dict = None,
+):
+    log("INFO", f"Executing FFmpeg render pipeline ({mode})...")
+
+    if mode not in ("normal", "streamer"):
+        raise ValueError(f"Unsupported rendering mode: {mode}")
+
+    # --------------------------------------------------
+    # 1. BASE VIDEO COMPOSITION
+    # --------------------------------------------------
+
+    if mode == "streamer":
+        x, y, w, h = _validate_facecam_crop(facecam_crop)
+
+        base = (
+            "[0:v]split=2[game_src][cam_src];"
+
+            # Gameplay: fill the upper half.
+            "[game_src]"
+            "scale=1080:960:force_original_aspect_ratio=increase,"
+            "crop=1080:960,"
+            "setsar=1[game];"
+
+            # Facecam: crop using normalized coordinates.
+            "[cam_src]"
+            f"crop=w=iw*{w:.8f}:h=ih*{h:.8f}:"
+            f"x=iw*{x:.8f}:y=ih*{y:.8f},"
+            "scale=1080:960:force_original_aspect_ratio=increase,"
+            "crop=1080:960,"
+            "setsar=1[cam];"
+
+            # Stack gameplay and facecam.
+            "[game][cam]vstack=inputs=2[vbase]"
+        )
+
+    else:
+        # Original rendering pipeline.
+        base = (
+            "[0:v]"
+            "scale=1080:1920:force_original_aspect_ratio=increase,"
+            "crop=1080:1920[bg];"
+
+            "[bg]"
+            "drawbox=0:0:iw:ih:black@0.4:t=fill[bg_dark];"
+
+            "[0:v]"
+            "scale=1620:-2[fg];"
+
+            "[bg_dark][fg]"
+            "overlay=(W-w)/2:(H-h)/2[vbase]"
+        )
+
+    # --------------------------------------------------
+    # 2. SUBTITLES AND WATERMARK
+    # --------------------------------------------------
+
+    filter_parts = [base]
+    current = "vbase"
+
     if ass_file:
         escaped_ass = escape_filter_path(ass_file)
-        filters.append(f"ass={escaped_ass}")
+
+        filter_parts.append(
+            f"[{current}]ass={escaped_ass}[vass]"
+        )
+
+        current = "vass"
+
     if WATERMARK_TEXT:
         escaped_wm = escape_drawtext(WATERMARK_TEXT)
-        filters.append(
-            f"drawtext=text='{escaped_wm}':fontcolor=white@0.6:fontsize=32:"
-            "borderw=1:bordercolor=black@0.5:x=(w-tw)/2:y=(h-th)/2+100"
+
+        filter_parts.append(
+            f"[{current}]"
+            f"drawtext=text='{escaped_wm}':"
+            "fontcolor=white@0.6:"
+            "fontsize=32:"
+            "borderw=1:"
+            "bordercolor=black@0.5:"
+            "x=(w-tw)/2:"
+            "y=(h-th)/2+100"
+            "[vwm]"
         )
-    chain = base + ("," + ",".join(filters) if filters else "")
 
-    events = [e for e in (sticker_events or []) if e.get("path") and os.path.exists(e["path"])]
-    if events:
-        filter_complex = chain + "[vbase];"
-        for idx, e in enumerate(events):
-            filter_complex += f"[{1 + idx}:v]scale=140:140[s{idx}];"
-        prev = "vbase"
-        for idx, e in enumerate(events):
-            out = "v" if idx == len(events) - 1 else f"v{idx}"
-            enable = f"enable='between(t,{e['start']:.2f},{e['end']:.2f})'"
-            filter_complex += f"[{prev}][s{idx}]overlay=(W-w)/2:1050:{enable}[{out}];"
-            prev = out
-        filter_complex = filter_complex.rstrip(";")
-        cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
-               "-ss", str(start), "-i", input_vid]
-        for e in events:
-            cmd += ["-i", e["path"]]
-        cmd += ["-t", str(duration), "-filter_complex", filter_complex, "-map", "[v]", "-map", "0:a",
-                "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
-    elif sticker_path and os.path.exists(sticker_path):
-        filter_complex = (chain + "[vbase];" f"[1:v]scale=140:140[stk];" "[vbase][stk]overlay=(W-w)/2:1050[v]")
-        cmd = ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
-               "-ss", str(start), "-i", input_vid,
-               "-i", sticker_path,
-               "-t", str(duration), "-filter_complex", filter_complex, "-map", "[v]",
-               "-map", "0:a", "-r", "30", "-preset", "ultrafast", "-c:v", "libx264", "-c:a", "aac", out_file]
-    else:
-        filter_complex = chain + "[v]"
-        cmd = [
-            "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
-            "-ss", str(start),
-            "-i", input_vid,
-            "-t", str(duration),
-            "-filter_complex",
-            filter_complex,
-            "-map", "[v]",
-            "-map", "0:a",
-            "-r", "30",
-            "-preset", "ultrafast",
-            "-c:v", "libx264",
-            "-c:a", "aac",
-            out_file
-        ]
+        current = "vwm"
 
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-    ffmpeg_output = []
-    for line in proc.stdout:
-        line = line.rstrip()
-        ffmpeg_output.append(line)
-    proc.wait()
-    full_output = "\n".join(ffmpeg_output)
+    # --------------------------------------------------
+    # 3. STICKERS
+    # --------------------------------------------------
 
-    if proc.returncode != 0:
-        log("ERROR", f"FFmpeg failed with exit code {proc.returncode}")
-        log("ERROR", full_output[-3000:])
-        raise RuntimeError("FFmpeg render failed")
-    else:
-        output_lower = full_output.lower()
-        if any(k in output_lower for k in ["fontselect", "glyph not found", "cannot find font"]):
-            log("WARN", "FFmpeg reported possible font issues:")
-            for line in ffmpeg_output:
-                if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
-                    log("WARN", line)
+    events = [
+        e for e in (sticker_events or [])
+        if e.get("path") and os.path.exists(e["path"])
+    ]
+
+    if not events and sticker_path and os.path.exists(sticker_path):
+        events = [{
+            "path": sticker_path,
+            "start": 0,
+            "end": duration,
+        }]
+
+    for idx, event in enumerate(events):
+        sticker_label = f"sticker{idx}"
+
+        filter_parts.append(
+            f"[{idx + 1}:v]"
+            "scale=140:140"
+            f"[{sticker_label}]"
+        )
+
+        output_label = (
+            "vout" if idx == len(events) - 1
+            else f"v{idx}"
+        )
+
+        start_time = max(0.0, float(event.get("start", 0)))
+        end_time = min(duration, float(event.get("end", duration)))
+
+        if end_time <= start_time:
+            continue
+
+        enable = (
+            f"enable='between(t,{start_time:.3f},{end_time:.3f})'"
+        )
+
+        filter_parts.append(
+            f"[{current}][{sticker_label}]"
+            f"overlay=(W-w)/2:1050:{enable}"
+            f"[{output_label}]"
+        )
+
+        current = output_label
+
+    if current != "vout":
+        filter_parts.append(f"[{current}]null[vout]")
+
+    filter_complex = ";".join(filter_parts)
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel", "info",
+
+        "-ss", str(start),
+        "-i", input_vid,
+    ]
+
+    # Add sticker inputs.
+    for event in events:
+        cmd += ["-i", event["path"]]
+
+    cmd += [
+        "-t", str(duration),
+        "-filter_complex", filter_complex,
+
+        "-map", "[vout]",
+        "-map", "0:a?",
+
+        "-r", "30",
+        "-preset", "ultrafast",
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+
+        "-movflags", "+faststart",
+        out_file,
+    ]
+
+    _run_ffmpeg(cmd, "FFmpeg render failed")
+
+    log("INFO", f"Rendered successfully: {out_file}")

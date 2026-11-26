@@ -1,10 +1,19 @@
 from clipper.config import DEBUG, OUTPUT_DIR
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
+from clipper.renderer import execute_ffmpeg, pick_sticker
 import os
 
-def render_single_clip(input_video, base_name, word_data,
-                       start_time, end_time, hook_text):
+def render_single_clip(
+    input_video,
+    base_name,
+    word_data,
+    start_time,
+    end_time,
+    hook_text,
+    mode="normal",
+    facecam_crop=None,):
+
     duration = end_time - start_time
     clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
 
@@ -28,7 +37,6 @@ def render_single_clip(input_video, base_name, word_data,
     if event_count == 0:
         log("WARN", "No subtitle events generated - word timestamps may not overlap chosen segment.")
 
-    from clipper.renderer import execute_ffmpeg, pick_sticker
     words_in_range = [w for w in word_data if w["end"] > start_time and w["start"] < end_time]
     sticker_events = []
     for w in words_in_range:
@@ -36,7 +44,17 @@ def render_single_clip(input_video, base_name, word_data,
         if path:
             rel_start = max(0.0, w["start"] - start_time)
             sticker_events.append({"path": path, "start": rel_start, "end": min(duration, rel_start + 1.0)})
-    execute_ffmpeg(input_video, None, start_time, duration, temp_ass_file, output_clip, sticker_events=sticker_events)
+    execute_ffmpeg(
+        input_video,
+        None,
+        start_time,
+        duration,
+        temp_ass_file,
+        output_clip,
+        sticker_events=sticker_events,
+        mode=mode,
+        facecam_crop=facecam_crop,
+    )
 
     if not DEBUG:
         try:

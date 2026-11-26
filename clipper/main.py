@@ -57,11 +57,36 @@ def parse_args():
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
+    p.add_argument( "--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
+    p.add_argument( "--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
     return p.parse_args()
 
 
 def main():
     args = parse_args()
+    if args.mode == "streamer":
+        if not args.facecam_crop:
+            log("ERROR", "Streamer mode requires --facecam-crop X Y W H")
+            sys.exit(1)
+
+        x, y, w, h = args.facecam_crop
+
+        if (
+            x < 0 or y < 0 or w <= 0 or h <= 0
+            or x + w > 1 or y + h > 1
+        ):
+            log("ERROR", "Invalid facecam crop coordinates.")
+            sys.exit(1)
+
+        facecam_crop = {
+            "x": x,
+            "y": y,
+            "width": w,
+            "height": h,
+        }
+    else:
+        facecam_crop = None
+
     input_video = args.input
     if not input_video and os.path.exists("batch.json"):
         with open("batch.json", "r", encoding="utf-8") as f:
@@ -166,9 +191,20 @@ def main():
 
         if batch_clips is not None:
             log("INFO", f"Rendering {len(batch_clips)} clip(s) from batch...")
+            batch_mode = entry.get("mode", "normal")
+            batch_facecam_crop = entry.get("facecam_crop")
             for i, (s, e, h, bot_t) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
-                out = render_single_clip(input_video, base_name, word_data, s, e, h)
+                out = render_single_clip(
+                    input_video,
+                    base_name,
+                    word_data,
+                    s,
+                    e,
+                    h,
+                    mode=batch_mode,
+                    facecam_crop=batch_facecam_crop,
+                )
                 _render_clip_thumbnail(input_video, out, s, bot_t, hook_text=h)
                 outputs.append(out)
                 if i < len(batch_clips):
@@ -191,7 +227,12 @@ def main():
 
         hook_text = args.hook if args.hook else None
         bot_t = args.thumb_bottom if args.thumb_bottom is not None else end_time
-        out = render_single_clip(input_video, base_name, word_data, start_time, end_time, hook_text)
+        out = render_single_clip(
+            input_video, base_name, word_data,
+            start_time, end_time, hook_text,
+            mode=args.mode,
+            facecam_crop=facecam_crop,
+        )
         _render_clip_thumbnail(input_video, out, start_time, bot_t, hook_text=hook_text)
         outputs.append(out)
         log("INFO", f"Render complete: {out}")

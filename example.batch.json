@@ -1,6 +1,13 @@
 [
   {
     "input": "./input/Chael Sonnen Threatens To Beat The Sh_t Out Of Matan.mp4",
+    "mode": "streamer", // normal
+    "facecam_crop": {
+      "x": 0.737,
+      "y": 0.673,
+      "width": 0.214,
+      "height": 0.327
+    },
     "batch": [
       {
         "start_time": 751.0,

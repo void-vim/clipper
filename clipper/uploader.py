@@ -2,6 +2,7 @@ import json
 import os
 from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
+from dotenv import load_dotenv
 
 from clipper.utils import log
 
@@ -9,6 +10,9 @@ STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_s
 ET = ZoneInfo("America/New_York")
 UPLOAD_HOUR = 8
 UPLOAD_MINUTE = 0
+
+ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
+load_dotenv(ENV_PATH, override=True)
 
 YT_CLIENT_SECRET = os.environ.get("YT_CLIENT_SECRET", "client_secret.json")
 YT_TOKEN_PATH = os.environ.get("YT_TOKEN_PATH", "token.json")
@@ -50,6 +54,26 @@ def _reset_daily(state, platform):
         daily[platform] = {"date": today, "used": False}
     return state
 
+def _latest_scheduled_dt(state, platform):
+    latest = None
+    for item in state.get("uploaded", []):
+        if item.get("platform") != platform:
+            continue
+        raw = item.get("scheduled_for")
+        if not raw:
+            continue
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            continue
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=ET)
+        else:
+            dt = dt.astimezone(ET)
+        if latest is None or dt > latest:
+            latest = dt
+    return latest
+
 
 def next_publish_time(state, platform):
     state = _reset_daily(state, platform)
@@ -57,13 +81,17 @@ def next_publish_time(state, platform):
     today = _effective_today()
     slot = state["daily"][platform]
 
-    candidate = datetime.combine(today, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
-    if slot["used"] or now > candidate:
-        candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+    latest_dt = _latest_scheduled_dt(state, platform)
+    if latest_dt is not None:
+        base_date = max(today, (latest_dt + timedelta(days=1)).date())
+        candidate = datetime.combine(base_date, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+    else:
+        candidate = datetime.combine(today, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+        if slot["used"] or now >= candidate:
+            candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
 
     state["daily"][platform]["used"] = True
     return candidate.isoformat(), state
-
 
 def is_uploaded(state, clip_path, platform):
     for item in state.get("uploaded", []):
