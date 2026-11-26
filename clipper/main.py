@@ -8,7 +8,7 @@ import time
 from clipper.clip import render_single_clip
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
-from clipper.renderer import render_thumbnail
+from clipper.renderer import render_thumbnail,prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.uploader import schedule_meta, schedule_youtube
@@ -256,6 +256,7 @@ def main():
                     mode=batch_mode,
                     facecam_crop=batch_facecam_crop,
                 )
+                prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
@@ -292,6 +293,7 @@ def main():
             mode=cli_mode,
             facecam_crop=cli_facecam_crop,
         )
+        prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
         outputs.append(out)
         log("INFO", f"Render complete: {out}")
     except Exception as err:

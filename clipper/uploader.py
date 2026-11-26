@@ -54,6 +54,7 @@ def _reset_daily(state, platform):
         daily[platform] = {"date": today, "used": False}
     return state
 
+
 def _latest_scheduled_dt(state, platform):
     latest = None
     for item in state.get("uploaded", []):
@@ -93,6 +94,7 @@ def next_publish_time(state, platform):
     state["daily"][platform]["used"] = True
     return candidate.isoformat(), state
 
+
 def is_uploaded(state, clip_path, platform):
     for item in state.get("uploaded", []):
         if item.get("clip") == clip_path and item.get("platform") == platform:
@@ -111,17 +113,7 @@ def record_upload(state, clip_path, platform, video_id, scheduled_for):
     return state
 
 
-def _resolve_thumb_path(clip_path, thumb_path=None):
-    if thumb_path and os.path.exists(thumb_path):
-        return thumb_path
-    base, _ = os.path.splitext(clip_path)
-    candidate = f"{base}_thumb.png"
-    if os.path.exists(candidate):
-        return candidate
-    return None
-
-
-def schedule_youtube(clip_path, title=None, tags=None, thumb_path=None):
+def schedule_youtube(clip_path, title=None, tags=None):
     if not os.path.exists(YT_CLIENT_SECRET):
         log("WARN", f"[youtube] client secret not found at {YT_CLIENT_SECRET}, skipping.")
         return load_state()
@@ -168,17 +160,8 @@ def schedule_youtube(clip_path, title=None, tags=None, thumb_path=None):
         }
     }
     media = MediaFileUpload(clip_path, mimetype="video/mp4", resumable=True)
-    req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
-    response = req.execute()
+    response = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
     video_id = response["id"]
-
-    resolved_thumb = _resolve_thumb_path(clip_path, thumb_path)
-    if resolved_thumb:
-        thumb_media = MediaFileUpload(resolved_thumb, mimetype="image/png")
-        youtube.thumbnails().set(videoId=video_id, media_body=thumb_media).execute()
-        log("INFO", f"[youtube] attached thumbnail {resolved_thumb} to {video_id}")
-    else:
-        log("WARN", f"[youtube] thumbnail not found for {clip_path}")
 
     state = record_upload(state, clip_path, "youtube", video_id, scheduled_for)
     save_state(state)
@@ -186,7 +169,7 @@ def schedule_youtube(clip_path, title=None, tags=None, thumb_path=None):
     return state
 
 
-def schedule_meta(clip_path, caption=None, tags=None, thumb_path=None, ig_cover_url=None):
+def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     if not META_PAGE_TOKEN:
         log("WARN", "[meta] META_PAGE_TOKEN not set, skipping.")
         return load_state()
@@ -198,9 +181,7 @@ def schedule_meta(clip_path, caption=None, tags=None, thumb_path=None, ig_cover_
 
     import requests
     publish_ts = int(datetime.fromisoformat(scheduled_for).timestamp())
-    resolved_thumb = _resolve_thumb_path(clip_path, thumb_path)
 
-    # Facebook Page video
     fb_url = f"https://graph.facebook.com/{META_API_VERSION}/me/videos"
     with open(clip_path, "rb") as video_file:
         fb_resp = requests.post(fb_url, data={
@@ -211,46 +192,33 @@ def schedule_meta(clip_path, caption=None, tags=None, thumb_path=None, ig_cover_
         }, files={"file": video_file})
     fb_data = fb_resp.json()
     fb_id = fb_data.get("id", "")
+    if not fb_id:
+        log("WARN", f"[meta] fb upload failed: {fb_data}")
 
-    if fb_id and resolved_thumb:
-        thumb_url = f"https://graph.facebook.com/{META_API_VERSION}/{fb_id}/thumbnails"
-        with open(resolved_thumb, "rb") as thumb_file:
-            thumb_resp = requests.post(thumb_url, data={
-                "access_token": META_PAGE_TOKEN,
-                "is_preferred": "true"
-            }, files={"source": ("thumbnail.png", thumb_file, "image/png")})
-        if thumb_resp.ok:
-            log("INFO", f"[meta] uploaded fb thumbnail {resolved_thumb} for {fb_id}")
-        else:
-            log("WARN", f"[meta] fb thumbnail failed for {fb_id}: {thumb_resp.text}")
-
-    # Instagram Reel
     ig_id = ""
     if IG_ACCOUNT_ID:
-        init_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media"
-        payload = {
-            "access_token": META_PAGE_TOKEN,
-            "media_type": "REELS",
-            "video_url": clip_path,
-            "caption": caption or "podcast highlight.",
-            "upload_type": "resumable"
-        }
-        # IG Graph API requires a public HTTPS URL for cover_url rather than a local file.
-        if ig_cover_url:
-            payload["cover_url"] = ig_cover_url
-        elif resolved_thumb:
-            log("WARN", f"[meta] skipping ig cover_url for local file {resolved_thumb}; pass ig_cover_url as https URL")
-
-        init_resp = requests.post(init_url, data=payload)
-        init_data = init_resp.json()
-        container_id = init_data.get("id", "")
-        if container_id:
-            pub_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media_publish"
-            pub_resp = requests.post(pub_url, data={
+        # Graph API REELS container creation requires a publicly reachable HTTPS video_url.
+        if ig_video_url and ig_video_url.startswith(("http://", "https://")):
+            init_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media"
+            init_resp = requests.post(init_url, data={
                 "access_token": META_PAGE_TOKEN,
-                "creation_id": container_id
+                "media_type": "REELS",
+                "video_url": ig_video_url,
+                "caption": caption or "podcast highlight.",
             })
-            ig_id = pub_resp.json().get("id", "")
+            init_data = init_resp.json()
+            container_id = init_data.get("id", "")
+            if container_id:
+                pub_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media_publish"
+                pub_resp = requests.post(pub_url, data={
+                    "access_token": META_PAGE_TOKEN,
+                    "creation_id": container_id
+                })
+                ig_id = pub_resp.json().get("id", "")
+            else:
+                log("WARN", f"[meta] ig container failed: {init_data}")
+        else:
+            log("WARN", "[meta] skipping ig reel; provide a public http/https ig_video_url")
 
     video_id = f"fb:{fb_id} ig:{ig_id}"
     state = record_upload(state, clip_path, "meta", video_id, scheduled_for)

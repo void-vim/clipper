@@ -1,6 +1,9 @@
 import os
 import subprocess
 import re
+import shutil
+import tempfile
+
 
 from clipper.config import WATERMARK_TEXT
 from clipper.utils import escape_drawtext, escape_filter_path, log
@@ -194,6 +197,41 @@ def pick_sticker(text: str):
             if os.path.exists(path):
                 return path
     return None
+
+
+def prepend_thumbnail_to_video(video_path: str, thumb_path: str, duration: float = 0.2):
+    if not os.path.exists(thumb_path):
+        log("WARN", f"Thumbnail not found for burn-in: {thumb_path}")
+        return
+
+    tmp_out = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
+    try:
+        filter_complex = (
+            f"[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
+            f"pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v0];"
+            f"[1:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[v1];"
+            f"anullsrc=channel_layout=stereo:sample_rate=44100:d={duration}[a0];"
+            f"[1:a]aformat=sample_fmts=fltp:channel_layouts=stereo:sample_rates=44100[a1];"
+            f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]"
+        )
+        cmd = [
+            "ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "info",
+            "-loop", "1", "-t", str(duration), "-i", thumb_path,
+            "-i", video_path,
+            "-filter_complex", filter_complex,
+            "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart",
+            tmp_out,
+        ]
+        _run_ffmpeg(cmd, "FFmpeg thumbnail prepend failed")
+        shutil.move(tmp_out, video_path)
+        os.remove(thumb_path)
+        log("INFO", f"Prepended and removed thumbnail {thumb_path} for {video_path}")
+    finally:
+        if os.path.exists(tmp_out):
+            os.remove(tmp_out)
 
 
 def render_thumbnail(
