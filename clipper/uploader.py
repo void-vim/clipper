@@ -83,7 +83,17 @@ def record_upload(state, clip_path, platform, video_id, scheduled_for):
     return state
 
 
-def schedule_youtube(clip_path, title=None, tags=None):
+def _resolve_thumb_path(clip_path, thumb_path=None):
+    if thumb_path and os.path.exists(thumb_path):
+        return thumb_path
+    base, _ = os.path.splitext(clip_path)
+    candidate = f"{base}_thumb.png"
+    if os.path.exists(candidate):
+        return candidate
+    return None
+
+
+def schedule_youtube(clip_path, title=None, tags=None, thumb_path=None):
     if not os.path.exists(YT_CLIENT_SECRET):
         log("WARN", f"[youtube] client secret not found at {YT_CLIENT_SECRET}, skipping.")
         return load_state()
@@ -133,13 +143,22 @@ def schedule_youtube(clip_path, title=None, tags=None):
     req = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = req.execute()
     video_id = response["id"]
+
+    resolved_thumb = _resolve_thumb_path(clip_path, thumb_path)
+    if resolved_thumb:
+        thumb_media = MediaFileUpload(resolved_thumb, mimetype="image/png")
+        youtube.thumbnails().set(videoId=video_id, media_body=thumb_media).execute()
+        log("INFO", f"[youtube] attached thumbnail {resolved_thumb} to {video_id}")
+    else:
+        log("WARN", f"[youtube] thumbnail not found for {clip_path}")
+
     state = record_upload(state, clip_path, "youtube", video_id, scheduled_for)
     save_state(state)
     log("INFO", f"[youtube] scheduled {clip_path} -> {scheduled_for} (id={video_id})")
     return state
 
 
-def schedule_meta(clip_path, caption=None, tags=None):
+def schedule_meta(clip_path, caption=None, tags=None, thumb_path=None, ig_cover_url=None):
     if not META_PAGE_TOKEN:
         log("WARN", "[meta] META_PAGE_TOKEN not set, skipping.")
         return load_state()
@@ -151,6 +170,7 @@ def schedule_meta(clip_path, caption=None, tags=None):
 
     import requests
     publish_ts = int(datetime.fromisoformat(scheduled_for).timestamp())
+    resolved_thumb = _resolve_thumb_path(clip_path, thumb_path)
 
     # Facebook Page video
     fb_url = f"https://graph.facebook.com/{META_API_VERSION}/me/videos"
@@ -164,17 +184,36 @@ def schedule_meta(clip_path, caption=None, tags=None):
     fb_data = fb_resp.json()
     fb_id = fb_data.get("id", "")
 
+    if fb_id and resolved_thumb:
+        thumb_url = f"https://graph.facebook.com/{META_API_VERSION}/{fb_id}/thumbnails"
+        with open(resolved_thumb, "rb") as thumb_file:
+            thumb_resp = requests.post(thumb_url, data={
+                "access_token": META_PAGE_TOKEN,
+                "is_preferred": "true"
+            }, files={"source": ("thumbnail.png", thumb_file, "image/png")})
+        if thumb_resp.ok:
+            log("INFO", f"[meta] uploaded fb thumbnail {resolved_thumb} for {fb_id}")
+        else:
+            log("WARN", f"[meta] fb thumbnail failed for {fb_id}: {thumb_resp.text}")
+
     # Instagram Reel
     ig_id = ""
     if IG_ACCOUNT_ID:
         init_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media"
-        init_resp = requests.post(init_url, data={
+        payload = {
             "access_token": META_PAGE_TOKEN,
             "media_type": "REELS",
             "video_url": clip_path,
             "caption": caption or "podcast highlight.",
             "upload_type": "resumable"
-        })
+        }
+        # IG Graph API requires a public HTTPS URL for cover_url rather than a local file.
+        if ig_cover_url:
+            payload["cover_url"] = ig_cover_url
+        elif resolved_thumb:
+            log("WARN", f"[meta] skipping ig cover_url for local file {resolved_thumb}; pass ig_cover_url as https URL")
+
+        init_resp = requests.post(init_url, data=payload)
         init_data = init_resp.json()
         container_id = init_data.get("id", "")
         if container_id:
@@ -190,5 +229,3 @@ def schedule_meta(clip_path, caption=None, tags=None):
     save_state(state)
     log("INFO", f"[meta] scheduled {clip_path} -> {scheduled_for} (id={video_id})")
     return state
-
-
