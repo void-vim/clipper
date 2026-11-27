@@ -17,7 +17,6 @@ load_dotenv(ENV_PATH, override=True)
 YT_CLIENT_SECRET = os.environ.get("YT_CLIENT_SECRET", "client_secret.json")
 YT_TOKEN_PATH = os.environ.get("YT_TOKEN_PATH", "token.json")
 META_PAGE_TOKEN = os.environ.get("META_PAGE_TOKEN", "")
-IG_ACCOUNT_ID = os.environ.get("IG_ACCOUNT_ID", "")
 META_API_VERSION = "v25.0"
 UPLOAD_START_DATE = os.environ.get("UPLOAD_START_DATE", "")
 
@@ -90,6 +89,11 @@ def next_publish_time(state, platform):
         candidate = datetime.combine(today, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
         if slot["used"] or now >= candidate:
             candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+
+    # Meta requires scheduled_publish_time to be at least 10 minutes in the future.
+    min_allowed = now + timedelta(minutes=15)
+    if candidate < min_allowed:
+        candidate = min_allowed
 
     state["daily"][platform]["used"] = True
     return candidate.isoformat(), state
@@ -177,10 +181,15 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     if is_uploaded(state, clip_path, "meta"):
         log("INFO", f"[meta] already scheduled: {short_path(clip_path)}")
         return state
-    scheduled_for, state = next_publish_time(state, "meta")
+    scheduled_for, updated_state = next_publish_time(state, "meta")
 
     import requests
-    publish_ts = int(datetime.fromisoformat(scheduled_for).timestamp())
+    publish_dt = datetime.fromisoformat(scheduled_for)
+    min_dt = datetime.now(ET) + timedelta(minutes=15)
+    if publish_dt < min_dt:
+        publish_dt = min_dt
+        scheduled_for = publish_dt.isoformat()
+    publish_ts = int(publish_dt.timestamp())
 
     fb_url = f"https://graph.facebook.com/{META_API_VERSION}/me/videos"
     with open(clip_path, "rb") as video_file:
@@ -194,34 +203,11 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     fb_id = fb_data.get("id", "")
     if not fb_id:
         log("WARN", f"[meta] fb upload failed: {fb_data}")
+        log("WARN", f"[meta] upload failed for {short_path(clip_path)}; not recording in state")
+        return state
 
-    ig_id = ""
-    if IG_ACCOUNT_ID:
-        # Graph API REELS container creation requires a publicly reachable HTTPS video_url.
-        if ig_video_url and ig_video_url.startswith(("http://", "https://")):
-            init_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media"
-            init_resp = requests.post(init_url, data={
-                "access_token": META_PAGE_TOKEN,
-                "media_type": "REELS",
-                "video_url": ig_video_url,
-                "caption": caption or "podcast highlight.",
-            })
-            init_data = init_resp.json()
-            container_id = init_data.get("id", "")
-            if container_id:
-                pub_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media_publish"
-                pub_resp = requests.post(pub_url, data={
-                    "access_token": META_PAGE_TOKEN,
-                    "creation_id": container_id
-                })
-                ig_id = pub_resp.json().get("id", "")
-            else:
-                log("WARN", f"[meta] ig container failed: {init_data}")
-        else:
-            log("WARN", "[meta] skipping ig reel; provide a public http/https ig_video_url")
-
-    video_id = f"fb:{fb_id} ig:{ig_id}"
-    state = record_upload(state, clip_path, "meta", video_id, scheduled_for)
-    save_state(state)
+    video_id = f"fb:{fb_id}"
+    updated_state = record_upload(updated_state, clip_path, "meta", video_id, scheduled_for)
+    save_state(updated_state)
     log("INFO", f"[meta] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
-    return state
+    return updated_state
