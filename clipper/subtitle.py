@@ -33,6 +33,7 @@ def create_ass_file(
     output_path,
     hook_text=None,
     center_karaoke=False,
+    karaoke_y: float | None = None,
 ):
     log("INFO", f"Writing karaoke ASS subtitle file to: {short_path(output_path)}")
 
@@ -56,6 +57,7 @@ def create_ass_file(
             end_time,
             words_in_range,
             center=center_karaoke,
+            karaoke_y=karaoke_y,
         )
     )
 
@@ -108,11 +110,16 @@ def _build_karaoke_events(
     end_time: float,
     words_in_range: list,
     center=False,
+    karaoke_y: float | None = None,
 ) -> list:
     events = []
 
-    # Streamer mode: center at the boundary between gameplay and facecam.
-    position_tag = r"{\an5\pos(540,960)}" if center else ""
+    if center:
+        position_tag = r"{\an5\pos(540,960)}"
+    elif karaoke_y is not None:
+        position_tag = f"{{\\an2\\pos(540,{karaoke_y:.1f})}}"
+    else:
+        position_tag = ""
 
     for i in range(0, len(words_in_range), WORDS_PER_CHUNK):
         chunk = words_in_range[i:i + WORDS_PER_CHUNK]

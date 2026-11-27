@@ -3,8 +3,14 @@ import os
 from clipper.config import DEBUG, OUTPUT_DIR
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
-from clipper.renderer import execute_ffmpeg, pick_sticker
+from clipper.renderer import execute_ffmpeg, pick_sticker,_get_video_dimensions
 
+def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
+    src_w, src_h = _get_video_dimensions(input_video)
+    fg_h = round((src_h * (1620 / src_w)) / 2) * 2
+    # Main video is centered vertically on a 1920px canvas.
+    fg_bottom = (1920 + fg_h) / 2.0
+    return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
 def render_single_clip(
     input_video,
@@ -36,6 +42,7 @@ def render_single_clip(
     output_clip = os.path.join(video_output_dir, f"{output_name}.mp4")
     temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
+    karaoke_y = _compute_normal_karaoke_y(input_video) if mode == "normal" else None
     create_ass_file(
         word_data,
         start_time,
@@ -43,6 +50,7 @@ def render_single_clip(
         temp_ass_file,
         hook_text=None if mode == "streamer" else hook_text,
         center_karaoke=(mode == "streamer"),
+        karaoke_y=karaoke_y,
     )
 
     with open(temp_ass_file, "r", encoding="utf-8") as f:
