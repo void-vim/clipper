@@ -230,6 +230,12 @@ def _resolve_banner_path(banner_path: str | None) -> str | None:
     log("WARN", f"Banner not found, skipping: {banner_path}")
     return None
 
+def compute_normal_fg_bounds(video_path: str) -> tuple[float, float]:
+    src_w, src_h = _get_video_dimensions(video_path)
+    fg_h = round((src_h * (1620 / src_w)) / 2) * 2
+    fg_top = (1920.0 - fg_h) / 2.0
+    fg_bottom = (1920.0 + fg_h) / 2.0
+    return fg_top, fg_bottom
 
 def execute_ffmpeg(
     input_vid: str,
@@ -273,9 +279,10 @@ def execute_ffmpeg(
 
     else:
         src_w, src_h = _get_video_dimensions(input_vid)
-        # Foreground scales to width 1620 with even height; bottom edge on 1920px height is (1920 + fg_h) / 2.
+        # Foreground scales to width 1620 with even height on a 1920px canvas.
         fg_h = round((src_h * (1620 / src_w)) / 2) * 2
-        fg_bottom = (1920 + fg_h) / 2.0
+        fg_top = (1920.0 - fg_h) / 2.0
+        fg_bottom = (1920.0 + fg_h) / 2.0
 
         base = (
             "[0:v]"

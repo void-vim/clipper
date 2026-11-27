@@ -34,8 +34,9 @@ def create_ass_file(
     hook_text=None,
     center_karaoke=False,
     karaoke_y: float | None = None,
+    hook_y: float | None = None,
 ):
-    log("INFO", f"Writing karaoke ASS subtitle file to: {short_path(output_path)}")
+    log("INFO", f"Writing karaoke ASS subtitle file")
 
     if hook_text:
         hook_text = hook_text.upper()
@@ -48,7 +49,7 @@ def create_ass_file(
     duration = end_time - start_time
     header = ASS_HEADER.format(karaoke_font=FONT_NAME,karaoke_size=KARAOKE_FONT_SIZE,hook_font=HOOK_FONT_NAME)
 
-    events = _build_hook_events(hook_text, duration) if hook_text else []
+    events = _build_hook_events(hook_text, duration, hook_y=hook_y) if hook_text else []
 
     events.extend(
         _build_karaoke_events(
@@ -90,17 +91,22 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
         f.write("\n")
 
 
-def _build_hook_events(hook_text: str, duration: float) -> list:
+def _build_hook_events(
+    hook_text: str,
+    duration: float,
+    hook_y: float | None = None,
+) -> list:
     if not hook_text:
         return []
 
-    wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
+    wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=35)
     ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
     hook_end = format_ass_timestamp(duration)
+    y_pos = f"{hook_y:.1f}" if hook_y is not None else "400"
 
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an8\\pos(540,400)\\q2}}{ass_text}"
+        f"{{\\an2\\pos(540,{y_pos})\\q2}}{ass_text}"
     ]
 
 

@@ -3,7 +3,7 @@ import os
 from clipper.config import DEBUG, OUTPUT_DIR
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
-from clipper.renderer import execute_ffmpeg, pick_sticker,_get_video_dimensions
+from clipper.renderer import execute_ffmpeg, pick_sticker, _get_video_dimensions, compute_normal_fg_bounds
 
 def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
     src_w, src_h = _get_video_dimensions(input_video)
@@ -43,6 +43,7 @@ def render_single_clip(
     temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
     karaoke_y = _compute_normal_karaoke_y(input_video) if mode == "normal" else None
+    hook_y = (compute_normal_fg_bounds(input_video)[0]+40.0) if mode == "normal" else None
     create_ass_file(
         word_data,
         start_time,
@@ -51,6 +52,7 @@ def render_single_clip(
         hook_text=None if mode == "streamer" else hook_text,
         center_karaoke=(mode == "streamer"),
         karaoke_y=karaoke_y,
+        hook_y=hook_y,
     )
 
     with open(temp_ass_file, "r", encoding="utf-8") as f:
