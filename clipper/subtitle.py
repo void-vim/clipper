@@ -8,6 +8,8 @@ from clipper.utils import (
 )
 
 KARAOKE_FONT_SIZE = 90
+HOOK_VIDEO_FONT_SIZE = 100
+HOOK_THUMBNAIL_FONT_SIZE = 130
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -19,7 +21,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
-Style: HookText,{hook_font},100,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,860,1
+Style: HookText,{hook_font},{hook_size},&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,860,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -47,7 +49,12 @@ def create_ass_file(
     ]
 
     duration = end_time - start_time
-    header = ASS_HEADER.format(karaoke_font=FONT_NAME,karaoke_size=KARAOKE_FONT_SIZE,hook_font=HOOK_FONT_NAME)
+    header = ASS_HEADER.format(
+        karaoke_font=FONT_NAME,
+        karaoke_size=KARAOKE_FONT_SIZE,
+        hook_font=HOOK_FONT_NAME,
+        hook_size=HOOK_VIDEO_FONT_SIZE,
+    )
 
     events = _build_hook_events(hook_text, duration, hook_y=hook_y) if hook_text else []
 
@@ -71,7 +78,12 @@ def create_ass_file(
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
     log("INFO", f"Writing thumbnail hook ASS file to: {short_path(ass_path)}")
 
-    header = ASS_HEADER.format(karaoke_font=FONT_NAME,karaoke_size=KARAOKE_FONT_SIZE,hook_font=HOOK_FONT_NAME)
+    header = ASS_HEADER.format(
+        karaoke_font=FONT_NAME,
+        karaoke_size=KARAOKE_FONT_SIZE,
+        hook_font=HOOK_FONT_NAME,
+        hook_size=HOOK_THUMBNAIL_FONT_SIZE,
+    )
 
     if hook_text:
         wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
@@ -80,7 +92,7 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
 
         events = [
             f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-            f"{{\\an5\\pos(540,960)\\q2}}{ass_text}"
+            f"{{\\an5\\pos(540,960)\\frz4\\q2}}{ass_text}"
         ]
     else:
         events = []
