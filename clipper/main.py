@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -8,11 +9,19 @@ import time
 from clipper.clip import render_single_clip
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file
-from clipper.renderer import render_thumbnail,prepend_thumbnail_to_video
+from clipper.renderer import render_thumbnail, prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.uploader import schedule_meta, schedule_youtube
-from clipper.utils import log,short_path
+from clipper.utils import log, short_path
+
+
+def _load_json_with_comments(path: str):
+    with open(path, "r", encoding="utf-8") as f:
+        raw = f.read()
+    # Strip // comments outside strings so json.load accepts annotated batch.json files.
+    cleaned = re.sub(r"(?m)^\s*//.*$", "", raw)
+    return json.loads(cleaned)
 
 
 def _scan_output_clips():
@@ -62,7 +71,7 @@ def _render_clip_thumbnail(
         if hook_ass_path and os.path.exists(hook_ass_path):
             os.remove(hook_ass_path)
 
-    log("INFO", f"Thumbnail saved to: {short_path(thumb_out) }")
+    log("INFO", f"Thumbnail saved to: {short_path(thumb_out)}")
 
 
 def _validate_crop_dict(crop):
@@ -106,6 +115,7 @@ def parse_args():
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
     p.add_argument("--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
     p.add_argument("--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
+    p.add_argument("--banner", type=str, default=None, help="Path to optional banner image for normal mode")
     return p.parse_args()
 
 
@@ -130,8 +140,7 @@ def main():
     batch_data = None
     batch_file = "batch.json"
     if os.path.exists(batch_file):
-        with open(batch_file, "r", encoding="utf-8") as f:
-            batch_data = json.load(f)
+        batch_data = _load_json_with_comments(batch_file)
         if not input_video and isinstance(batch_data, list) and batch_data:
             input_video = batch_data[0].get("input")
 
@@ -154,6 +163,7 @@ def main():
                 entry_input and os.path.abspath(entry_input) == os.path.abspath(input_video)
             ):
                 matched_entry = item_entry
+                entry_banner = item_entry.get("banner")
                 items = item_entry.get("batch", [])
                 batch_clips = []
                 for item in items:
@@ -164,11 +174,13 @@ def main():
                         if item.get("thumb_bottom_time") is not None
                         else float(item["end_time"])
                     )
+                    clip_banner = item.get("banner") or entry_banner or args.banner
                     batch_clips.append((
                         float(item["start_time"]),
                         float(item["end_time"]),
                         (item.get("hook") or "").strip() or None,
                         thumb_bot,
+                        clip_banner,
                     ))
                 break
         if batch_clips:
@@ -235,7 +247,7 @@ def main():
             else:
                 batch_facecam_crop = None
 
-            for i, (s, e, h, bot_t) in enumerate(batch_clips, start=1):
+            for i, (s, e, h, bot_t, clip_banner) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
                 out = render_single_clip(
                     input_video,
@@ -246,6 +258,7 @@ def main():
                     h,
                     mode=batch_mode,
                     facecam_crop=batch_facecam_crop,
+                    banner_path=clip_banner,
                 )
                 _render_clip_thumbnail(
                     input_video,
@@ -283,6 +296,7 @@ def main():
             start_time, end_time, hook_text,
             mode=cli_mode,
             facecam_crop=cli_facecam_crop,
+            banner_path=args.banner,
         )
         _render_clip_thumbnail(
             input_video,
@@ -295,7 +309,7 @@ def main():
         )
         prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
         outputs.append(out)
-        log("INFO", f"Render complete: {short_path(out) }")
+        log("INFO", f"Render complete: {short_path(out)}")
     except Exception as err:
         log("ERROR", f"Pipeline execution failed: {err}")
         sys.exit(1)

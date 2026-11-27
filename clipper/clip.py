@@ -1,8 +1,10 @@
+import os
+
 from clipper.config import DEBUG, OUTPUT_DIR
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
 from clipper.renderer import execute_ffmpeg, pick_sticker
-import os
+
 
 def render_single_clip(
     input_video,
@@ -12,7 +14,9 @@ def render_single_clip(
     end_time,
     hook_text,
     mode="normal",
-    facecam_crop=None,):
+    facecam_crop=None,
+    banner_path=None,
+):
     mode = (mode or "normal").strip().lower()
 
     log("INFO", f"Clip rendering mode: {mode}")
@@ -55,6 +59,7 @@ def render_single_clip(
         if path:
             rel_start = max(0.0, w["start"] - start_time)
             sticker_events.append({"path": path, "start": rel_start, "end": min(duration, rel_start + 1.0)})
+
     execute_ffmpeg(
         input_video,
         None,
@@ -65,13 +70,14 @@ def render_single_clip(
         sticker_events=sticker_events,
         mode=mode,
         facecam_crop=facecam_crop,
+        banner_path=banner_path,
     )
 
     if not DEBUG:
         try:
             os.remove(temp_ass_file)
             log("INFO", "Removed temp subtitle file")
-        except OSError as e:
+        except OSError:
             log("WARN", "Could not remove temp subtitle file")
 
     log("INFO", "Video processing completed successfully")
