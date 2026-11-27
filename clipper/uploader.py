@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
-from clipper.utils import log,short_path
+from clipper.utils import log, short_path
 
 STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
 ET = ZoneInfo("America/New_York")
@@ -23,9 +23,10 @@ UPLOAD_START_DATE = os.environ.get("UPLOAD_START_DATE", "")
 
 def load_state():
     if not os.path.exists(STATE_PATH):
-        return {"daily": {}, "uploaded": []}
+        return []
     with open(STATE_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    return data if isinstance(data, list) else []
 
 
 def save_state(state):
@@ -45,19 +46,10 @@ def _effective_today():
     return today
 
 
-def _reset_daily(state, platform):
-    today = _effective_today().isoformat()
-    daily = state.setdefault("daily", {})
-    slot = daily.get(platform)
-    if not slot or slot.get("date") != today:
-        daily[platform] = {"date": today, "used": False}
-    return state
-
-
 def _latest_scheduled_dt(state, platform):
     latest = None
-    for item in state.get("uploaded", []):
-        if item.get("platform") != platform:
+    for item in state:
+        if item.get("platform") != platform or item.get("status") != "success":
             continue
         raw = item.get("scheduled_for")
         if not raw:
@@ -76,43 +68,40 @@ def _latest_scheduled_dt(state, platform):
 
 
 def next_publish_time(state, platform):
-    state = _reset_daily(state, platform)
     now = datetime.now(ET)
     today = _effective_today()
-    slot = state["daily"][platform]
-
     latest_dt = _latest_scheduled_dt(state, platform)
+
     if latest_dt is not None:
         base_date = max(today, (latest_dt + timedelta(days=1)).date())
         candidate = datetime.combine(base_date, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
     else:
         candidate = datetime.combine(today, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
-        if slot["used"] or now >= candidate:
+        if now >= candidate:
             candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
 
-    # Meta requires scheduled_publish_time to be at least 10 minutes in the future.
-    min_allowed = now + timedelta(minutes=15)
-    if candidate < min_allowed:
-        candidate = min_allowed
-
-    state["daily"][platform]["used"] = True
-    return candidate.isoformat(), state
+    return candidate.isoformat()
 
 
 def is_uploaded(state, clip_path, platform):
-    for item in state.get("uploaded", []):
-        if item.get("clip") == clip_path and item.get("platform") == platform:
+    target = os.path.abspath(clip_path)
+    for item in state:
+        if (
+            os.path.abspath(item.get("clip", "")) == target
+            and item.get("platform") == platform
+            and item.get("status") == "success"
+        ):
             return True
     return False
 
 
-def record_upload(state, clip_path, platform, video_id, scheduled_for):
-    state.setdefault("uploaded", []).append({
+def record_upload(state, clip_path, platform, video_id, scheduled_for, status="success"):
+    state.append({
         "clip": clip_path,
         "platform": platform,
         "video_id": video_id,
+        "status": status,
         "scheduled_for": scheduled_for,
-        "uploaded_at": datetime.now(ET).isoformat()
     })
     return state
 
@@ -125,7 +114,7 @@ def schedule_youtube(clip_path, title=None, tags=None):
     if is_uploaded(state, clip_path, "youtube"):
         log("INFO", f"[youtube] already scheduled: {short_path(clip_path)}")
         return state
-    scheduled_for, state = next_publish_time(state, "youtube")
+    scheduled_for = next_publish_time(state, "youtube")
 
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
@@ -167,7 +156,7 @@ def schedule_youtube(clip_path, title=None, tags=None):
     response = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
     video_id = response["id"]
 
-    state = record_upload(state, clip_path, "youtube", video_id, scheduled_for)
+    state = record_upload(state, clip_path, "youtube", video_id, scheduled_for, status="success")
     save_state(state)
     log("INFO", f"[youtube] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
     return state
@@ -181,7 +170,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     if is_uploaded(state, clip_path, "meta"):
         log("INFO", f"[meta] already scheduled: {short_path(clip_path)}")
         return state
-    scheduled_for, updated_state = next_publish_time(state, "meta")
+    scheduled_for = next_publish_time(state, "meta")
 
     import requests
     publish_dt = datetime.fromisoformat(scheduled_for)
@@ -203,11 +192,13 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None):
     fb_id = fb_data.get("id", "")
     if not fb_id:
         log("WARN", f"[meta] fb upload failed: {fb_data}")
-        log("WARN", f"[meta] upload failed for {short_path(clip_path)}; not recording in state")
+        record_upload(state, clip_path, "meta", "", None, status="failed")
+        save_state(state)
+        log("WARN", f"[meta] upload failed for {short_path(clip_path)}; recorded as failed")
         return state
 
     video_id = f"fb:{fb_id}"
-    updated_state = record_upload(updated_state, clip_path, "meta", video_id, scheduled_for)
-    save_state(updated_state)
+    state = record_upload(state, clip_path, "meta", video_id, scheduled_for, status="success")
+    save_state(state)
     log("INFO", f"[meta] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
-    return updated_state
+    return state
