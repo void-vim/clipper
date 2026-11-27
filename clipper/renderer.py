@@ -538,10 +538,11 @@ def _run_ffmpeg(cmd: list[str], error_msg: str):
         raise RuntimeError(error_msg)
 
     output_lower = full_output.lower()
-    if any(k in output_lower for k in ["fontselect", "glyph not found", "cannot find font"]):
+    font_issue_keywords = ["glyph not found", "cannot find font", "font not found", "unknown font"]
+    if any(k in output_lower for k in font_issue_keywords):
         log("WARN", "FFmpeg reported possible font issues:")
         for line in ffmpeg_output:
-            if any(k in line.lower() for k in ["fontselect", "glyph", "font"]):
+            if any(k in line.lower() for k in font_issue_keywords):
                 log("WARN", line)
 
 def _validate_facecam_crop(facecam_crop):
