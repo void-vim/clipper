@@ -1,5 +1,4 @@
-
-from clipper.config import FONT_NAME, WORDS_PER_CHUNK
+from clipper.config import FONT_NAME,HOOK_FONT_NAME, WORDS_PER_CHUNK
 from clipper.utils import (
     escape_ass_text,
     format_ass_timestamp,
@@ -8,6 +7,7 @@ from clipper.utils import (
     wrap_hook_text,
 )
 
+KARAOKE_FONT_SIZE = 90
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -18,8 +18,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Karaoke,{font},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
-Style: HookText,{font},65,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,24,0,8,40,40,860,1
+Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
+Style: HookText,{hook_font},100,&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,860,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -46,7 +46,7 @@ def create_ass_file(
     ]
 
     duration = end_time - start_time
-    header = ASS_HEADER.format(font=FONT_NAME)
+    header = ASS_HEADER.format(karaoke_font=FONT_NAME,karaoke_size=KARAOKE_FONT_SIZE,hook_font=HOOK_FONT_NAME)
 
     events = _build_hook_events(hook_text, duration) if hook_text else []
 
@@ -70,7 +70,7 @@ def create_ass_file(
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
     log("INFO", f"Writing thumbnail hook ASS file to: {short_path(ass_path)}")
 
-    header = ASS_HEADER.format(font=FONT_NAME)
+    header = ASS_HEADER.format(karaoke_font=FONT_NAME,karaoke_size=KARAOKE_FONT_SIZE,hook_font=HOOK_FONT_NAME)
 
     if hook_text:
         wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
@@ -148,9 +148,9 @@ def _build_karaoke_events(
 
                 if k == j:
                     parts.append(
-                        f"{{\\c&H0000FFFF&\\fs60}}"
+                        f"{{\\c&H0000FFFF&\\fs{KARAOKE_FONT_SIZE+10}}}"
                         f"{word_text}"
-                        f"{{\\c&H00FFFFFF&\\fs50}}"
+                        f"{{\\c&H00FFFFFF&\\fs{KARAOKE_FONT_SIZE}}}"
                     )
                 else:
                     parts.append(word_text)

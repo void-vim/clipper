@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 
-from clipper.config import WATERMARK_TEXT
+from clipper.config import FONT_DIR, WATERMARK_TEXT
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
@@ -198,6 +198,13 @@ def pick_sticker(text: str):
                 return path
     return None
 
+def _build_ass_filter(ass_file: str) -> str:
+    escaped_ass = escape_filter_path(ass_file)
+    if os.path.isdir(FONT_DIR):
+        escaped_fontsdir = escape_filter_path(FONT_DIR)
+        return f"ass={escaped_ass}:fontsdir={escaped_fontsdir}"
+    return f"ass={escaped_ass}"
+
 def _get_video_dimensions(video_path: str) -> tuple[int, int]:
     cmd = [
         "ffprobe", "-v", "error",
@@ -297,8 +304,7 @@ def execute_ffmpeg(
     current = "vbase"
 
     if ass_file:
-        escaped_ass = escape_filter_path(ass_file)
-        filter_parts.append(f"[{current}]ass={escaped_ass}[vass]")
+        filter_parts.append(f"[{current}]{_build_ass_filter(ass_file)}[vass]")
         current = "vass"
 
     if WATERMARK_TEXT:
@@ -473,17 +479,15 @@ def render_thumbnail(
     last_label = "stacked"
 
     if ass_file:
-        escaped_ass = escape_filter_path(ass_file)
         filter_parts.append(
-            f"[{last_label}]ass={escaped_ass}[with_ass]"
+            f"[{last_label}]{_build_ass_filter(ass_file)}[with_ass]"
         )
         last_label = "with_ass"
 
     # Hook remains on the thumbnail.
     if hook_ass_file:
-        escaped_hook_ass = escape_filter_path(hook_ass_file)
         filter_parts.append(
-            f"[{last_label}]ass={escaped_hook_ass}[with_hook]"
+            f"[{last_label}]{_build_ass_filter(hook_ass_file)}[with_hook]"
         )
         last_label = "with_hook"
 
