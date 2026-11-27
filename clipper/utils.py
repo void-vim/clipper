@@ -66,3 +66,6 @@ def short_path(path: str) -> str:
         return rel if not rel.startswith("..") else path
     except ValueError:
         return path
+
+def default_title(clip_path):
+    return os.path.splitext(os.path.basename(clip_path))[0].replace("-", " ").strip()
