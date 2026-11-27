@@ -12,6 +12,7 @@ from clipper.io import load_transcript_file
 from clipper.renderer import render_thumbnail, prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
+from clipper.transcript_yt import parse_youtube_transcript
 from clipper.uploader import schedule_meta, schedule_youtube
 from clipper.utils import log, short_path
 
@@ -191,6 +192,7 @@ def main():
     outputs = []
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
+    raw_transcript_file = os.path.join("./input", f"{base_name}_raw.txt")
     transcript_file = os.path.join("./input", f"{base_name}.txt")
     word_transcript_file = os.path.join("./input", f"{base_name}.json")
 
@@ -213,7 +215,19 @@ def main():
                 log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
                 sys.exit(1)
 
-        if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
+        if os.path.exists(raw_transcript_file):
+            log("INFO", f"Found raw YouTube transcript: {raw_transcript_file}")
+            with open(raw_transcript_file, "r", encoding="utf-8") as f:
+                raw_text = f.read()
+            transcript, word_data = parse_youtube_transcript(raw_text)
+            with open(transcript_file, "w", encoding="utf-8") as f:
+                for item in transcript:
+                    f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")
+            with open(word_transcript_file, "w", encoding="utf-8") as f:
+                json.dump(word_data, f, ensure_ascii=False, indent=2)
+            log("INFO", f"Transcript saved to: {transcript_file}")
+            log("INFO", f"Word transcript saved to: {word_transcript_file}")
+        elif os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
             log("INFO", f"Found existing transcript: {transcript_file}")
             transcript = load_transcript_file(transcript_file)
             with open(word_transcript_file, "r", encoding="utf-8") as f:
