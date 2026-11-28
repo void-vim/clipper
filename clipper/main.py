@@ -117,6 +117,7 @@ def parse_args():
     p.add_argument("--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
     p.add_argument("--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
     p.add_argument("--banner", type=str, default=None, help="Path to optional banner image for normal mode")
+    p.add_argument("--watermark", type=str, default=None, help="Path to optional watermark media (image/mp4)")
     return p.parse_args()
 
 
@@ -165,6 +166,7 @@ def main():
             ):
                 matched_entry = item_entry
                 entry_banner = item_entry.get("banner")
+                entry_watermark = item_entry.get("watermark")
                 items = item_entry.get("batch", [])
                 batch_clips = []
                 for item in items:
@@ -176,12 +178,14 @@ def main():
                         else float(item["end_time"])
                     )
                     clip_banner = item.get("banner") or entry_banner or args.banner
+                    clip_watermark = item.get("watermark") or entry_watermark or args.watermark
                     batch_clips.append((
                         float(item["start_time"]),
                         float(item["end_time"]),
                         (item.get("hook") or "").strip() or None,
                         thumb_bot,
                         clip_banner,
+                        clip_watermark,
                     ))
                 break
         if batch_clips:
@@ -261,8 +265,8 @@ def main():
             else:
                 batch_facecam_crop = None
 
-            for i, (s, e, h, bot_t, clip_banner) in enumerate(batch_clips, start=1):
-                log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s (hook: {h!r})")
+            for i, (s, e, h, bot_t, clip_banner, clip_watermark) in enumerate(batch_clips, start=1):
+                log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s \"{h}\"")
                 out = render_single_clip(
                     input_video,
                     base_name,
@@ -273,6 +277,7 @@ def main():
                     mode=batch_mode,
                     facecam_crop=batch_facecam_crop,
                     banner_path=clip_banner,
+                    watermark_path=clip_watermark,
                 )
                 _render_clip_thumbnail(
                     input_video,
@@ -311,6 +316,7 @@ def main():
             mode=cli_mode,
             facecam_crop=cli_facecam_crop,
             banner_path=args.banner,
+            watermark_path=args.watermark,
         )
         _render_clip_thumbnail(
             input_video,

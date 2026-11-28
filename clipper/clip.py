@@ -22,11 +22,11 @@ def render_single_clip(
     mode="normal",
     facecam_crop=None,
     banner_path=None,
+    watermark_path=None,
 ):
     mode = (mode or "normal").strip().lower()
 
     log("INFO", f"Clip rendering mode: {mode}")
-    log("INFO", f"Hook text for video: {None if mode == 'streamer' else hook_text}")
 
     duration = end_time - start_time
     clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
@@ -81,6 +81,7 @@ def render_single_clip(
         mode=mode,
         facecam_crop=facecam_crop,
         banner_path=banner_path,
+        watermark_path=watermark_path,
     )
 
     if not DEBUG:

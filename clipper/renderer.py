@@ -230,6 +230,18 @@ def _resolve_banner_path(banner_path: str | None) -> str | None:
     log("WARN", f"Banner not found, skipping: {banner_path}")
     return None
 
+def _resolve_watermark_path(watermark_path: str | None) -> str | None:
+    if not watermark_path:
+        return None
+    if os.path.exists(watermark_path):
+        return os.path.abspath(watermark_path)
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidate = os.path.join(project_root, watermark_path)
+    if os.path.exists(candidate):
+        return candidate
+    log("WARN", f"Watermark not found, skipping: {watermark_path}")
+    return None
+
 def compute_normal_fg_bounds(video_path: str) -> tuple[float, float]:
     src_w, src_h = _get_video_dimensions(video_path)
     fg_h = round((src_h * (1620 / src_w)) / 2) * 2
@@ -249,15 +261,21 @@ def execute_ffmpeg(
     mode: str = "normal",
     facecam_crop: dict = None,
     banner_path: str = None,
+    watermark_path: str = None,
 ):
-    log("INFO", f"Executing FFmpeg render pipeline ({mode})...")
+    log("INFO", "Executing FFmpeg render pipeline...")
 
     if mode not in ("normal", "streamer"):
         raise ValueError(f"Unsupported rendering mode: {mode}")
 
     resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
+    resolved_watermark = _resolve_watermark_path(watermark_path)
     next_input_idx = 1
+    if resolved_watermark:
+        watermark_input_idx = next_input_idx
+        next_input_idx += 1
     banner_input_idx = None
+    watermark_input_idx = None
 
     if mode == "streamer":
         x, y, w, h = _validate_facecam_crop(facecam_crop)
@@ -314,7 +332,11 @@ def execute_ffmpeg(
         filter_parts.append(f"[{current}]{_build_ass_filter(ass_file)}[vass]")
         current = "vass"
 
-    if WATERMARK_TEXT:
+    if resolved_watermark and watermark_input_idx is not None:
+        filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
+        filter_parts.append(f"[{current}][wmmedia]overlay=W-w-30:H-h-30[vwm]")
+        current = "vwm"
+    elif WATERMARK_TEXT:
         escaped_wm = escape_drawtext(WATERMARK_TEXT)
         filter_parts.append(
             f"[{current}]"
@@ -383,6 +405,9 @@ def execute_ffmpeg(
     if banner_input_idx is not None:
         cmd += ["-stream_loop", "-1", "-i", resolved_banner]
 
+    if watermark_input_idx is not None and resolved_watermark:
+        cmd += ["-stream_loop", "-1", "-i", resolved_watermark]
+
     for _, event in sticker_inputs:
         cmd += ["-i", event["path"]]
 
@@ -401,7 +426,7 @@ def execute_ffmpeg(
     ]
 
     _run_ffmpeg(cmd, "FFmpeg render failed")
-    log("INFO", f"Rendered successfully: {short_path(out_file)}")
+    log("INFO", "Rendered successfully")
 
 
 def prepend_thumbnail_to_video(video_path: str, thumb_path: str, duration: float = 0.2):
@@ -449,7 +474,7 @@ def render_thumbnail(
     mode: str = "normal",
     facecam_crop: dict = None,
 ):
-    log("INFO", f"Executing FFmpeg thumbnail render ({mode})...")
+    log("INFO", "Executing FFmpeg thumbnail render...")
 
     if mode not in ("normal", "streamer"):
         raise ValueError(f"Unsupported thumbnail mode: {mode}")
