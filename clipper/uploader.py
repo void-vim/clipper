@@ -9,7 +9,7 @@ from clipper.utils import log, short_path, default_title
 
 STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
 ET = ZoneInfo("America/New_York")
-UPLOAD_HOUR = 8
+UPLOAD_HOURS = (9, 17)
 UPLOAD_MINUTE = 0
 
 ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
@@ -72,27 +72,28 @@ def _latest_scheduled_dt(state, platform):
 def next_publish_time(state, platform, now_mode=False):
     now = datetime.now(ET)
     today = _effective_today()
-
-    if now_mode:
-        latest_dt = _latest_scheduled_dt(state, platform)
-        if latest_dt is not None:
-            base_date = max(today, (latest_dt + timedelta(days=1)).date())
-        else:
-            base_date = today
-        candidate = datetime.combine(base_date, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
-        if latest_dt is None and now >= candidate:
-            candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
-        return candidate.isoformat()
+    slots = lambda d: [datetime.combine(d, time(h, UPLOAD_MINUTE), tzinfo=ET) for h in UPLOAD_HOURS]
 
     latest_dt = _latest_scheduled_dt(state, platform)
 
     if latest_dt is not None:
-        base_date = max(today, (latest_dt + timedelta(days=1)).date())
-        candidate = datetime.combine(base_date, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+        base_date = max(today, latest_dt.date())
+        future_slots = [s for s in slots(base_date) if s > latest_dt]
+        if future_slots:
+            candidate = min(future_slots)
+        else:
+            candidate = slots(base_date + timedelta(days=1))[0]
     else:
-        candidate = datetime.combine(today, time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
-        if now >= candidate:
-            candidate = datetime.combine(today + timedelta(days=1), time(UPLOAD_HOUR, UPLOAD_MINUTE), tzinfo=ET)
+        today_slots = slots(today)
+        future_today = [s for s in today_slots if s > now]
+        if future_today:
+            candidate = min(future_today)
+        else:
+            candidate = slots(today + timedelta(days=1))[0]
+
+    if now_mode and latest_dt is None:
+        # same as above already
+        pass
 
     return candidate.isoformat()
 
@@ -261,7 +262,7 @@ def schedule_youtube(clip_path, title=None, tags=None, now=False):
     video_id = response["id"]
     state = record_upload(state, clip_path, "youtube", video_id, scheduled_for, status="success")
     save_state(state)
-    log("INFO", f"[youtube] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
+    log("INFO", f"[youtube] scheduled {os.path.basename(clip_path)}")
     return state
 
 
@@ -302,7 +303,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
             video_id = f"fb:{fb_id}"
             state = record_upload(state, clip_path, "meta", video_id, scheduled_for, status="success")
             save_state(state)
-            log("INFO", f"[meta] scheduled {short_path(clip_path)} -> {scheduled_for} (id={video_id})")
+            log("INFO", f"[meta] scheduled {os.path.basename(clip_path)}")
         else:
             log("WARN", f"[meta] fb upload failed: {fb_data}")
             state = record_upload(state, clip_path, "meta", "", None, status="failed")
@@ -314,7 +315,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
         if ig_id:
             state = record_upload(state, clip_path, "instagram", ig_id, None, status="success")
             save_state(state)
-            log("INFO", f"[meta] published ig reel {short_path(clip_path)} (id={ig_id})")
+            log("INFO", f"[meta] published ig reel {os.path.basename(clip_path)}")
         else:
             log("WARN", f"[meta] ig upload failed: {ig_err}")
             state = record_upload(state, clip_path, "instagram", "", None, status="failed")
