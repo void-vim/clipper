@@ -51,7 +51,7 @@ def _effective_today():
 def _latest_scheduled_dt(state, platform):
     latest = None
     for item in state:
-        if item.get("platform") != platform or item.get("status") != "success":
+        if platform is not None and item.get("platform") != platform or item.get("status") != "success":
             continue
         raw = item.get("scheduled_for")
         if not raw:
@@ -74,7 +74,7 @@ def next_publish_time(state, platform, now_mode=False):
     today = _effective_today()
     slots = lambda d: [datetime.combine(d, time(h, UPLOAD_MINUTE), tzinfo=ET) for h in UPLOAD_HOURS]
 
-    latest_dt = _latest_scheduled_dt(state, platform)
+    latest_dt = _latest_scheduled_dt(state, None)
 
     if latest_dt is not None:
         base_date = max(today, latest_dt.date())
@@ -147,44 +147,34 @@ def _wait_ig_container(container_id, timeout_sec=120, poll_sec=3):
 
 def _publish_ig_reel(clip_path, caption):
     import requests
-    file_size = os.path.getsize(clip_path)
     text = caption or default_title(clip_path)
+
+    # Upload to 0x0.st to get a public URL for IG processing.
+    import subprocess, json
+    up = subprocess.run(
+        ["curl", "-s", "-F", f"file=@{clip_path}", "https://tmpfiles.org/api/v1/upload"],
+        capture_output=True, text=True,
+    )
+    try:
+        data = json.loads(up.stdout)
+        page_url = data["data"]["url"]
+    except Exception:
+        return "", {"stage": "tmpfiles", "detail": up.stdout or up.stderr}
+    video_url = page_url.replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/")
 
     init_url = f"https://graph.facebook.com/{META_API_VERSION}/{IG_ACCOUNT_ID}/media"
     init_resp = requests.post(init_url, data={
         "access_token": META_PAGE_TOKEN,
         "media_type": "REELS",
-        "upload_type": "resumable",
+        "video_url": video_url,
         "caption": text,
     })
     init_data = init_resp.json()
     container_id = init_data.get("id", "")
-    # Meta may return a session uri; fall back to the standard ig-api-upload endpoint.
-    upload_uri = init_data.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{META_API_VERSION}/{container_id}"
     if not container_id:
-        return "", init_data
+        return "", {"stage": "container", "detail": init_data}
 
-    with open(clip_path, "rb") as f:
-        payload = f.read()
-
-    up_resp = requests.post(
-        upload_uri,
-        headers={
-            "Authorization": f"Bearer {META_PAGE_TOKEN}",
-            "offset": "0",
-            "file_size": str(file_size),
-            "Content-Type": "application/octet-stream",
-        },
-        data=payload,
-    )
-    if not up_resp.ok:
-        try:
-            err_body = up_resp.json()
-        except ValueError:
-            err_body = up_resp.text
-        return "", {"stage": "rupload", "detail": err_body}
-
-    ready, err = _wait_ig_container(container_id)
+    ready, err = _wait_ig_container(container_id, timeout_sec=600)
     if not ready:
         return "", {"stage": "processing", "detail": err}
 
@@ -262,7 +252,8 @@ def schedule_youtube(clip_path, title=None, tags=None, now=False):
     video_id = response["id"]
     state = record_upload(state, clip_path, "youtube", video_id, scheduled_for, status="success")
     save_state(state)
-    log("INFO", f"[youtube] scheduled {os.path.basename(clip_path)}")
+    _dt = datetime.fromisoformat(scheduled_for)
+    log("INFO", f"[youtube] scheduled {os.path.basename(clip_path)} -> {_dt.strftime('%b %d, %Y %I:%M %p %Z')}")
     return state
 
 
@@ -303,7 +294,8 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
             video_id = f"fb:{fb_id}"
             state = record_upload(state, clip_path, "meta", video_id, scheduled_for, status="success")
             save_state(state)
-            log("INFO", f"[meta] scheduled {os.path.basename(clip_path)}")
+            _dt = datetime.fromisoformat(scheduled_for)
+            log("INFO", f"[meta] scheduled {os.path.basename(clip_path)} -> {_dt.strftime('%b %d, %Y %I:%M %p %Z')}")
         else:
             log("WARN", f"[meta] fb upload failed: {fb_data}")
             state = record_upload(state, clip_path, "meta", "", None, status="failed")
