@@ -114,6 +114,7 @@ def parse_args():
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
     p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
+    p.add_argument("--now", action="store_true", help="Schedule for today (or tomorrow if time passed) instead of usual queue")
     p.add_argument("--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
     p.add_argument("--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
     p.add_argument("--banner", type=str, default=None, help="Path to optional banner image for normal mode")
@@ -250,8 +251,8 @@ def main():
             log("INFO", "Transcribe-only run complete.")
             if args.upload:
                 for clip_path in _scan_output_clips():
-                    schedule_youtube(clip_path)
-                    schedule_meta(clip_path)
+                    schedule_youtube(clip_path, now=args.now)
+                    schedule_meta(clip_path, now=args.now)
             return
 
         if batch_clips is not None and matched_entry is not None:
@@ -296,8 +297,8 @@ def main():
             log("INFO", f"Batch complete. {len(outputs)} clip(s) rendered.")
             if args.upload:
                 for out in outputs:
-                    schedule_youtube(out)
-                    schedule_meta(out)
+                    schedule_youtube(out, now=args.now)
+                    schedule_meta(out, now=args.now)
             return
 
         if manual_start is not None:
@@ -336,8 +337,8 @@ def main():
 
     if args.upload:
         for out in outputs:
-            schedule_youtube(out)
-            schedule_meta(out)
+            schedule_youtube(out, now=args.now)
+            schedule_meta(out, now=args.now)
 
 
 if __name__ == "__main__":
