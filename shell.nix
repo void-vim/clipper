@@ -17,7 +17,7 @@ pkgs.mkShell {
         fi
         source .venv/bin/activate
         .venv/bin/pip install --upgrade pip
-        .venv/bin/pip install faster-whisper google-api-python-client google-auth-oauthlib requests python-dotenv
+        .venv/bin/pip install faster-whisper google-api-python-client google-auth-oauthlib requests python-dotenv opencv-python
 
         echo "[INFO] Pre-downloading Whisper medium model..."
         .venv/bin/python - <<'PY'

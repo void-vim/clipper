@@ -14,7 +14,7 @@ from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.transcript_yt import parse_youtube_transcript
 from clipper.uploader import schedule_meta, schedule_youtube
-from clipper.utils import log, short_path
+from clipper.utils import log, short_path, detect_facecam_crop
 
 
 def _load_json_with_comments(path: str):
@@ -126,16 +126,18 @@ def main():
     args = parse_args()
     cli_mode = (args.mode or "normal").strip().lower()
 
+    cli_auto_detect_face = False
     if cli_mode == "streamer":
-        if not args.facecam_crop:
-            log("ERROR", "Streamer mode requires --facecam-crop X Y W H")
-            sys.exit(1)
-        x, y, w, h = args.facecam_crop
-        try:
-            cli_facecam_crop = _validate_crop_dict({"x": x, "y": y, "width": w, "height": h})
-        except ValueError as err:
-            log("ERROR", str(err))
-            sys.exit(1)
+        if args.facecam_crop:
+            x, y, w, h = args.facecam_crop
+            try:
+                cli_facecam_crop = _validate_crop_dict({"x": x, "y": y, "width": w, "height": h})
+            except ValueError as err:
+                log("ERROR", str(err))
+                sys.exit(1)
+        else:
+            cli_facecam_crop = None
+            cli_auto_detect_face = True
     else:
         cli_facecam_crop = None
 
@@ -156,6 +158,14 @@ def main():
     if not os.path.exists(input_video):
         log("ERROR", f"Input file '{short_path(input_video)}' not found.")
         sys.exit(1)
+
+    if cli_auto_detect_face:
+        log("INFO", "Auto-detecting streamer facecam crop...")
+        detected = detect_facecam_crop(input_video)
+        if detected is None:
+            log("ERROR", "Auto face detection failed. Provide --facecam-crop.")
+            sys.exit(1)
+        cli_facecam_crop = _validate_crop_dict(detected)
 
     batch_clips = None
     matched_entry = None
@@ -260,6 +270,13 @@ def main():
             batch_mode = (matched_entry.get("mode") or cli_mode or "normal").strip().lower()
             raw_batch_crop = matched_entry.get("facecam_crop")
             if batch_mode == "streamer":
+                if raw_batch_crop is None and cli_facecam_crop is None:
+                    log("INFO", "Auto-detecting streamer facecam crop for batch...")
+                    detected = detect_facecam_crop(input_video)
+                    if detected is None:
+                        log("ERROR", "Auto face detection failed. Set facecam_crop in batch.json.")
+                        sys.exit(1)
+                    raw_batch_crop = detected
                 batch_facecam_crop = _validate_crop_dict(
                     raw_batch_crop if raw_batch_crop is not None else cli_facecam_crop
                 )

@@ -69,3 +69,61 @@ def short_path(path: str) -> str:
 
 def default_title(clip_path):
     return os.path.splitext(os.path.basename(clip_path))[0].replace("-", " ").strip()
+
+
+def detect_facecam_crop(video_path: str, timestamp: float = 1.0, padding: float = 1.0) -> dict | None:
+    try:
+        import ctypes, glob
+        for pattern in ('libstdc++.so.6', 'libz.so.1'):
+            for lib in glob.glob(f'/nix/store/*/{pattern}') if False else glob.glob('/nix/store/*/*/' + pattern):
+                try:
+                    ctypes.CDLL(lib)
+                    break
+                except OSError:
+                    continue
+        import cv2
+    except Exception:
+        log("WARN", "OpenCV not available; cannot auto-detect facecam.")
+        return None
+
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        log("ERROR", f"Cannot open video for face detection: {video_path}")
+        return None
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, int(timestamp * fps)))
+    ok, frame = cap.read()
+    cap.release()
+    if not ok or frame is None:
+        log("ERROR", "Failed to read frame for face detection.")
+        return None
+
+    h, w = frame.shape[:2]
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    model_path = os.path.join(base_dir, "clipper", "data", "face_detection_yunet_2023mar.onnx")
+    if not os.path.exists(model_path):
+        log("ERROR", "Face detection model not found.")
+        return None
+    detector = cv2.FaceDetectorYN_create(model_path, "", (w, h), 0.9, 0.3, 5000)
+    _, faces = detector.detect(frame)
+    if faces is None or len(faces) == 0:
+        log("WARN", "No face detected; facecam_crop not generated.")
+        return None
+
+    # Choose largest face.
+    face = max(faces, key=lambda f: f[2] * f[3])
+    x, y, fw, fh = int(face[0]), int(face[1]), int(face[2]), int(face[3])
+    pad_w = int(fw * 1)
+    pad_h = int(fh * 1)
+    x1 = max(0, x - pad_w)
+    y1 = max(0, y - pad_h)
+    x2 = min(w, x + fw + pad_w)
+    y2 = min(h, y + fh + pad_h)
+    crop = {
+        "x": x1 / w,
+        "y": y1 / h,
+        "width": (x2 - x1) / w,
+        "height": (y2 - y1) / h,
+    }
+    log("INFO", f"Auto-detected facecam_crop: {crop}")
+    return crop
