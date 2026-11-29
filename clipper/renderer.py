@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 
-from clipper.config import FONT_DIR, STICKER_DIR
+from clipper.config import FONT_DIR, STICKER_DIR, WATERMARK_GAP
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 
@@ -366,7 +366,10 @@ def execute_ffmpeg(
 
     if resolved_watermark and watermark_input_idx is not None:
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
-        filter_parts.append(f"[{current}][wmmedia]overlay=W-w-30:H-h-30[vwm]")
+        if mode == "normal":
+            filter_parts.append(f"[{current}][wmmedia]overlay=(W-w)/2:{fg_bottom:.1f}-h-{WATERMARK_GAP}[vwm]")
+        else:
+            filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{WATERMARK_GAP}[vwm]")
         current = "vwm"
     elif watermark_text:
         escaped_wm = escape_drawtext(watermark_text)

@@ -1,5 +1,5 @@
 import os
-from datetime import ZoneInfo
+from zoneinfo import ZoneInfo
 
 WHISPER_MODEL = "medium"
 DEBUG = False  # when False, temp .ass file is deleted after render
@@ -21,3 +21,5 @@ ET = ZoneInfo("America/New_York")
 UPLOAD_HOURS = (8,)
 UPLOAD_MINUTE = 0
 ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
+
+WATERMARK_GAP = 10
