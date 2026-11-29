@@ -316,7 +316,7 @@ def execute_ffmpeg(
             "scale=1080:1920:force_original_aspect_ratio=increase,"
             "crop=1080:1920[bg];"
             "[bg]"
-            "drawbox=0:0:iw:ih:black@0.4:t=fill[bg_dark];"
+            "drawbox=0:0:iw:ih=black@0.55:t=fill[bg_dark];"
             "[0:v]"
             "scale=1620:-2[fg];"
             "[bg_dark][fg]"
