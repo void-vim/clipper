@@ -9,7 +9,7 @@ from clipper.utils import (
 
 KARAOKE_FONT_SIZE = 90
 HOOK_VIDEO_FONT_SIZE = 100
-HOOK_THUMBNAIL_FONT_SIZE = 130
+HOOK_THUMBNAIL_FONT_SIZE = 120
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -92,7 +92,7 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
 
         events = [
             f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-            f"{{\\an5\\pos(540,960)\\frz4\\q2}}{ass_text}"
+            f"{{\\an5\\pos(540,960)\\frz2\\q2}}{ass_text}"
         ]
     else:
         events = []
