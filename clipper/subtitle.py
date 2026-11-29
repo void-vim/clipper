@@ -9,7 +9,7 @@ from clipper.utils import (
 
 KARAOKE_FONT_SIZE = 90
 HOOK_VIDEO_FONT_SIZE = 100
-HOOK_THUMBNAIL_FONT_SIZE = 120
+HOOK_THUMBNAIL_FONT_SIZE = 150
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+
@@ -22,6 +22,7 @@ ScaledBorderAndShadow: yes
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
 Style: HookText,{hook_font},{hook_size},&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,860,1
+Style: HookThumb,{hook_font},{hook_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,4,8,40,40,860,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -87,12 +88,15 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
 
     if hook_text:
         wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
-        ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
+        lines = [escape_ass_text(line) for line in wrapped.split("\n")]
         hook_end = format_ass_timestamp(duration)
+        line_height = 100
+        start_y = 960 - (len(lines) - 1) * line_height // 2
 
         events = [
-            f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-            f"{{\\an5\\pos(540,960)\\frz2\\q2}}{ass_text}"
+            f"Dialogue: 1,0:00:00.00,{hook_end},HookThumb,,0,0,0,,"
+            f"{{\\an5\\pos(540,{start_y + i * line_height})\\frz2\\q2}}{line}"
+            for i, line in enumerate(lines)
         ]
     else:
         events = []
