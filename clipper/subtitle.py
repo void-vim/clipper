@@ -93,11 +93,20 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
         line_height = 105
         start_y = 960 - (len(lines) - 1) * line_height // 2
 
-        events = [
-            f"Dialogue: 1,0:00:00.00,{hook_end},HookThumb,,0,0,0,,"
-            f"{{\\an5\\pos(540,{start_y + i * line_height})\\frz2\\q2}}{line}"
-            for i, line in enumerate(lines)
-        ]
+        n = len(lines)
+        if n <= 1:
+            yellow_count = 0
+        else:
+            yellow_count = (n + 1) // 2
+        white_count = n - yellow_count
+
+        events = []
+        for i, line in enumerate(lines):
+            color = "\\1c&H0000FFFF&" if i >= white_count else ""
+            events.append(
+                f"Dialogue: 1,0:00:00.00,{hook_end},HookThumb,,0,0,0,,"
+                f"{{\\an5\\pos(540,{start_y + i * line_height})\\frz2\\q2{color}}}{line}"
+            )
     else:
         events = []
 
