@@ -21,7 +21,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
-Style: HookText,{hook_font},{hook_size},&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,860,1
+Style: HookText,{hook_font},{hook_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,4,8,40,40,860,1
 Style: HookThumb,{hook_font},{hook_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,4,8,40,40,860,1
 
 [Events]
@@ -116,13 +116,16 @@ def _build_hook_events(
         return []
 
     wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=35)
-    ass_text = escape_ass_text(wrapped).replace("\n", "\\N")
+    lines = [escape_ass_text(line) for line in wrapped.split("\n")]
     hook_end = format_ass_timestamp(duration)
-    y_pos = f"{hook_y:.1f}" if hook_y is not None else "400"
+    base_y = hook_y if hook_y is not None else 400.0
+    line_height = 70
+    start_y = base_y - (len(lines) - 1) * line_height / 2
 
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an2\\pos(540,{y_pos})\\q2}}{ass_text}"
+        f"{{\\an2\\pos(540,{start_y + i * line_height:.1f})\\q2}}{line}"
+        for i, line in enumerate(lines)
     ]
 
 
