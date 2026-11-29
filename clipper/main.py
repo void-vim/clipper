@@ -230,7 +230,12 @@ def main():
                 log("ERROR", f"--clip end ({manual_end}) must be greater than start ({manual_start}).")
                 sys.exit(1)
 
-        if os.path.exists(raw_transcript_file):
+        if os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
+            log("INFO", f"Found existing transcript: {transcript_file}")
+            transcript = load_transcript_file(transcript_file)
+            with open(word_transcript_file, "r", encoding="utf-8") as f:
+                word_data = json.load(f)
+        elif os.path.exists(raw_transcript_file):
             log("INFO", f"Found raw YouTube transcript: {raw_transcript_file}")
             with open(raw_transcript_file, "r", encoding="utf-8") as f:
                 raw_text = f.read()
@@ -242,11 +247,6 @@ def main():
                 json.dump(word_data, f, ensure_ascii=False, indent=2)
             log("INFO", f"Transcript saved to: {transcript_file}")
             log("INFO", f"Word transcript saved to: {word_transcript_file}")
-        elif os.path.exists(transcript_file) and os.path.exists(word_transcript_file):
-            log("INFO", f"Found existing transcript: {transcript_file}")
-            transcript = load_transcript_file(transcript_file)
-            with open(word_transcript_file, "r", encoding="utf-8") as f:
-                word_data = json.load(f)
         else:
             transcript, word_data = transcribe_video(input_video)
             with open(transcript_file, "w", encoding="utf-8") as f:
