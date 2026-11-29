@@ -267,7 +267,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
         return load_state()
     state = load_state()
     need_fb = not is_uploaded(state, clip_path, "meta")
-    need_ig = bool(IG_ACCOUNT_ID) and not is_uploaded(state, clip_path, "instagram")
+    need_ig = False  # Instagram upload disabled
     if not need_fb and not need_ig:
         log("INFO", f"[meta] already scheduled: {short_path(clip_path)}")
         return state
