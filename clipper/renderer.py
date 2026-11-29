@@ -5,7 +5,7 @@ import shutil
 import tempfile
 
 
-from clipper.config import FONT_DIR, WATERMARK_TEXT
+from clipper.config import FONT_DIR
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
@@ -269,13 +269,22 @@ def execute_ffmpeg(
         raise ValueError(f"Unsupported rendering mode: {mode}")
 
     resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
-    resolved_watermark = _resolve_watermark_path(watermark_path)
+    resolved_watermark = None
+    watermark_text = None
+    if watermark_path:
+        candidate = watermark_path
+        project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if os.path.exists(candidate):
+            resolved_watermark = os.path.abspath(candidate)
+        elif os.path.exists(os.path.join(project_root, candidate)):
+            resolved_watermark = os.path.abspath(os.path.join(project_root, candidate))
+        else:
+            watermark_text = watermark_path
     next_input_idx = 1
     if resolved_watermark:
         watermark_input_idx = next_input_idx
         next_input_idx += 1
     banner_input_idx = None
-    watermark_input_idx = None
 
     if mode == "streamer":
         x, y, w, h = _validate_facecam_crop(facecam_crop)
@@ -336,8 +345,8 @@ def execute_ffmpeg(
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
         filter_parts.append(f"[{current}][wmmedia]overlay=W-w-30:H-h-30[vwm]")
         current = "vwm"
-    elif WATERMARK_TEXT:
-        escaped_wm = escape_drawtext(WATERMARK_TEXT)
+    elif watermark_text:
+        escaped_wm = escape_drawtext(watermark_text)
         filter_parts.append(
             f"[{current}]"
             f"drawtext=text='{escaped_wm}':"
@@ -405,7 +414,7 @@ def execute_ffmpeg(
     if banner_input_idx is not None:
         cmd += ["-stream_loop", "-1", "-i", resolved_banner]
 
-    if watermark_input_idx is not None and resolved_watermark:
+    if resolved_watermark:
         cmd += ["-stream_loop", "-1", "-i", resolved_watermark]
 
     for _, event in sticker_inputs:
@@ -522,16 +531,6 @@ def render_thumbnail(
             f"[{last_label}]{_build_ass_filter(hook_ass_file)}[with_hook]"
         )
         last_label = "with_hook"
-
-    if WATERMARK_TEXT:
-        escaped_wm = escape_drawtext(WATERMARK_TEXT)
-        filter_parts.append(
-            f"[{last_label}]drawtext=text='{escaped_wm}':"
-            "fontcolor=white@0.6:fontsize=32:"
-            "borderw=1:bordercolor=black@0.5:"
-            "x=(w-tw)/2:y=(h-th)/2+100[with_wm]"
-        )
-        last_label = "with_wm"
 
     filter_parts.append(f"[{last_label}]copy[v]")
     filter_complex = ";".join(filter_parts)
