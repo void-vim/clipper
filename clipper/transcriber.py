@@ -9,8 +9,7 @@ from faster_whisper import WhisperModel
 from clipper.config import WHISPER_MODEL
 from clipper.utils import log
 
-CHUNK_SECONDS = 10 * 60  # keep each chunk under 20 minutes
-COOLING_DELAY_SECONDS = 3 * 60
+from clipper.config import CHUNK_SECONDS, COOLING_DELAY_SECONDS
 
 
 def _ffprobe_duration(path: str) -> float:

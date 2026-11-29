@@ -7,20 +7,20 @@ from dotenv import load_dotenv
 
 from clipper.utils import log, short_path, default_title
 
-STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
-ET = ZoneInfo("America/New_York")
-UPLOAD_HOURS = (8,)
-UPLOAD_MINUTE = 0
+from clipper.config import (
+    ET, UPLOAD_HOURS, UPLOAD_MINUTE, ENV_PATH,
+)
 
-ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
 load_dotenv(ENV_PATH, override=True)
 
+STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
 YT_CLIENT_SECRET = os.environ.get("YT_CLIENT_SECRET", "client_secret.json")
 YT_TOKEN_PATH = os.environ.get("YT_TOKEN_PATH", "token.json")
 META_PAGE_TOKEN = os.environ.get("META_PAGE_TOKEN", "")
-IG_ACCOUNT_ID = os.environ.get("IG_ACCOUNT_ID", "")
+IG_ACCOUNT_ID = ""  # Instagram upload disabled
 META_API_VERSION = "v25.0"
 UPLOAD_START_DATE = os.environ.get("UPLOAD_START_DATE", "")
+
 
 
 def load_state():

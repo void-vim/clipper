@@ -1,4 +1,5 @@
 import os
+from datetime import ZoneInfo
 
 WHISPER_MODEL = "medium"
 DEBUG = False  # when False, temp .ass file is deleted after render
@@ -7,3 +8,16 @@ FONT_NAME = "Luckiest Guy"  # must match font's internal name, not filename use 
 HOOK_FONT_NAME = "Anton"
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "font")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output")
+STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
+
+KARAOKE_FONT_SIZE = 90
+HOOK_VIDEO_FONT_SIZE = 100
+HOOK_THUMBNAIL_FONT_SIZE = 150
+
+CHUNK_SECONDS = 10 * 60  # keep each chunk under 20 minutes
+COOLING_DELAY_SECONDS = 3 * 60
+
+ET = ZoneInfo("America/New_York")
+UPLOAD_HOURS = (8,)
+UPLOAD_MINUTE = 0
+ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))

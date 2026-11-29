@@ -1,4 +1,4 @@
-from clipper.config import FONT_NAME,HOOK_FONT_NAME, WORDS_PER_CHUNK
+from clipper.config import FONT_NAME, HOOK_FONT_NAME, WORDS_PER_CHUNK, KARAOKE_FONT_SIZE, HOOK_VIDEO_FONT_SIZE, HOOK_THUMBNAIL_FONT_SIZE
 from clipper.utils import (
     escape_ass_text,
     format_ass_timestamp,
@@ -7,9 +7,6 @@ from clipper.utils import (
     wrap_hook_text,
 )
 
-KARAOKE_FONT_SIZE = 90
-HOOK_VIDEO_FONT_SIZE = 100
-HOOK_THUMBNAIL_FONT_SIZE = 150
 
 ASS_HEADER = """[Script Info]
 ScriptType: v4.00+

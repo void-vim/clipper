@@ -5,10 +5,9 @@ import shutil
 import tempfile
 
 
-from clipper.config import FONT_DIR
+from clipper.config import FONT_DIR, STICKER_DIR
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
-STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
 
 STICKER_MAP = {
     "jesus": "latin_cross.png",

@@ -9,6 +9,7 @@ from clipper.utils import log,short_path
 UPLOAD_FILE = "upload.json"
 
 
+
 def _scan_output_clips():
     clips = []
     if not os.path.isdir(OUTPUT_DIR):
