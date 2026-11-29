@@ -90,7 +90,7 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
         wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=20)
         lines = [escape_ass_text(line) for line in wrapped.split("\n")]
         hook_end = format_ass_timestamp(duration)
-        line_height = 100
+        line_height = 105
         start_y = 960 - (len(lines) - 1) * line_height // 2
 
         events = [
