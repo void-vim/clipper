@@ -10,25 +10,38 @@ from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 
 STICKER_MAP = {
+    # latin_cross.png
     "jesus": "latin_cross.png",
+    "cross": "latin_cross.png",
+    "church": "latin_cross.png",
+    # book.png
     "book": "book.png",
+    "read": "book.png",
+    "reading": "book.png",
+    "chapter": "book.png",
+    # pray.png
     "pray": "pray.png",
+    "praying": "pray.png",
+    "please god": "pray.png",
+    "amen": "pray.png",
     # awe.png
     "oh my god": "awe.png",
     "no way": "awe.png",
     "wow": "awe.png",
     "whoa": "awe.png",
-    # bicep-muscle.png
-    "too strong": "muscle.png",
-    "gym time": "muscle.png",
-    "strong": "muscle.png",
-    "bicep": "muscle.png",
-    "flex": "muscle.png",
+    "unbelievable": "awe.png",
+    # bicep_muscle.png
+    "too strong": "bicep_muscle.png",
+    "gym time": "bicep_muscle.png",
+    "strong": "bicep_muscle.png",
+    "bicep": "bicep_muscle.png",
+    "flex": "bicep_muscle.png",
     # clown.png
     "total clown": "clown.png",
     "what a clown": "clown.png",
     "clown": "clown.png",
     "silly": "clown.png",
+    "joke": "clown.png",
     # cry.png
     "i'm crying": "cry.png",
     "im crying": "cry.png",
@@ -40,6 +53,7 @@ STICKER_MAP = {
     "what is happening": "dizzy_face.png",
     "dizzy": "dizzy_face.png",
     "confused": "dizzy_face.png",
+    "lost": "dizzy_face.png",
     # dog.png
     "good boy": "dog.png",
     "good girl": "dog.png",
@@ -50,6 +64,7 @@ STICKER_MAP = {
     "save the planet": "earth.png",
     "earth": "earth.png",
     "world": "earth.png",
+    "global": "earth.png",
     # exploding_head.png
     "mind blown": "exploding_head.png",
     "mindblown": "exploding_head.png",
@@ -62,11 +77,11 @@ STICKER_MAP = {
     "scared": "fearful.png",
     "afraid": "fearful.png",
     # fire.png
-    "that was cool": "fire.png",
     "so fire": "fire.png",
     "straight fire": "fire.png",
     "fire": "fire.png",
     "lit": "fire.png",
+    "on fire": "fire.png",
     # flushed.png
     "so awkward": "flushed.png",
     "i'm blushing": "flushed.png",
@@ -78,48 +93,54 @@ STICKER_MAP = {
     "big smile": "grinning.png",
     "smile": "grinning.png",
     "happy": "grinning.png",
+    "excited": "grinning.png",
     # hot_face.png
     "so hot": "hot_face.png",
     "way too hot": "hot_face.png",
     "burning up": "hot_face.png",
     "sweating": "hot_face.png",
-    # meme-drake-smiling.png
-    "i approve": "meme-drake-smiling.png",
-    "this is it": "meme-drake-smiling.png",
-    # meme-man-face.png
-    "big cringe": "meme-man-face.png",
-    "so cringe": "meme-man-face.png",
-    "cringe": "meme-man-face.png",
-    "stonks": "meme-man-face.png",
-    # meme-salt-bae.png
-    "i put": "meme-salt-bae.png",
-    "extra salt": "meme-salt-bae.png",
-    "salt": "meme-salt-bae.png",
+    # meme_drake_smiling.png
+    "i approve": "meme_drake_smiling.png",
+    "this is it": "meme_drake_smiling.png",
+    "yes": "meme_drake_smiling.png",
+    "stonks": "meme_drake_smiling.png",
+    # meme_man_face.png
+    "big cringe": "meme_man_face.png",
+    "so cringe": "meme_man_face.png",
+    "cringe": "meme_man_face.png",
+    "awkward moment": "meme_man_face.png",
+    # meme_salt_bae.png
+    "i put": "meme_salt_bae.png",
+    "extra salt": "meme_salt_bae.png",
+    "salt": "meme_salt_bae.png",
+    "seasoning": "meme_salt_bae.png",
     # mending_heart.png
     "broken heart": "mending_heart.png",
     "heart broken": "mending_heart.png",
     "heartbreak": "mending_heart.png",
-    # monkey-face.png
-    "i'm embarrassed": "see_no_evil.png",
-    "im embarrassed": "see_no_evil.png",
-    "im embarased": "see_no_evil.png",
-    "my bad": "see_no_evil.png",
-    "embarrassed": "see_no_evil.png",
-    "oops": "see_no_evil.png",
+    "healing": "mending_heart.png",
+    # monkey_face.png
+    "i'm embarrassed": "monkey_face.png",
+    "im embarrassed": "monkey_face.png",
+    "im embarased": "monkey_face.png",
+    "my bad": "monkey_face.png",
+    "embarrassed": "monkey_face.png",
+    "oops": "monkey_face.png",
     # ninja.png
-    "n-word": "ninja.png",
-    "nword": "ninja.png",
-    "nigga": "ninja.png",
+    "sneaky": "ninja.png",
+    "stealth": "ninja.png",
     "ninja": "ninja.png",
-    # oh-no.png
+    "hidden": "ninja.png",
+    # oh_no.png
     "oh no": "oh_no.png",
     "uh oh": "oh_no.png",
-    "oh-no": "oh_no.png",
     "big mistake": "oh_no.png",
+    "bad news": "oh_no.png",
     # pleading_face.png
     "pretty please": "pleading_face.png",
     "puppy eyes": "pleading_face.png",
     "please": "pleading_face.png",
+    "precious": "pleading_face.png",
     # sad.png
     "feel down": "sad.png",
     "so down": "sad.png",
@@ -140,28 +161,31 @@ STICKER_MAP = {
     "i'm dead": "skull.png",
     "im dead": "skull.png",
     "bro is dead": "skull.png",
+    "dead": "skull.png",
     # sleeping.png
     "going to sleep": "sleeping.png",
     "so sleepy": "sleeping.png",
     "fall asleep": "sleeping.png",
     "sleeping": "sleeping.png",
     "sleepy": "sleeping.png",
-    # sunglasses-geek.png
-    "big brain": "geek.png",
-    "geek": "geek.png",
-    "nerd": "geek.png",
+    # sunglasses_geek.png
+    "big brain": "sunglasses_geek.png",
+    "geek": "sunglasses_geek.png",
+    "nerd": "sunglasses_geek.png",
+    "smart": "sunglasses_geek.png",
     # sunglasses.png
     "too cool": "sunglasses.png",
     "stay chill": "sunglasses.png",
+    "that was cool": "sunglasses.png",
     "sunglasses": "sunglasses.png",
     "cool": "sunglasses.png",
-    # tears-of-joy.png
-    "so funny": "tears-of-joy.png",
-    "i can't": "tears-of-joy.png",
-    "i cant": "tears-of-joy.png",
-    "lol": "tears-of-joy.png",
-    "lmao": "tears-of-joy.png",
-    # test-tube.png
+    # tears_of_joy.png
+    "so funny": "tears_of_joy.png",
+    "i can't": "tears_of_joy.png",
+    "i cant": "tears_of_joy.png",
+    "lol": "tears_of_joy.png",
+    "lmao": "tears_of_joy.png",
+    # test_tube.png
     "run a test": "test_tube.png",
     "science time": "test_tube.png",
     "test": "test_tube.png",
@@ -190,9 +214,9 @@ def pick_sticker(text: str):
     if not text:
         return None
     low = text.lower()
-    for key, name in STICKER_MAP.items():
-        if key in low:
-            path = os.path.join(STICKER_DIR, name)
+    for key in _SORTED_KEYS:
+        if re.search(r"(?<!\w)" + re.escape(key) + r"(?!\w)", low):
+            path = os.path.join(STICKER_DIR, STICKER_MAP[key])
             if os.path.exists(path):
                 return path
     return None
