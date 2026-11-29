@@ -9,7 +9,7 @@ from clipper.utils import log, short_path, default_title
 
 STATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads_state.json")
 ET = ZoneInfo("America/New_York")
-UPLOAD_HOURS = (9, 17)
+UPLOAD_HOURS = (8,)
 UPLOAD_MINUTE = 0
 
 ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
@@ -72,6 +72,14 @@ def _latest_scheduled_dt(state, platform):
 def next_publish_time(state, platform, now_mode=False):
     now = datetime.now(ET)
     today = _effective_today()
+
+    if now_mode:
+        slot_hour = 17
+        candidate_dt = datetime.combine(today, time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
+        if candidate_dt <= now:
+            candidate_dt = datetime.combine(today + timedelta(days=1), time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
+        return candidate_dt.isoformat()
+
     slots = lambda d: [datetime.combine(d, time(h, UPLOAD_MINUTE), tzinfo=ET) for h in UPLOAD_HOURS]
 
     latest_dt = _latest_scheduled_dt(state, None)
@@ -90,10 +98,6 @@ def next_publish_time(state, platform, now_mode=False):
             candidate = min(future_today)
         else:
             candidate = slots(today + timedelta(days=1))[0]
-
-    if now_mode and latest_dt is None:
-        # same as above already
-        pass
 
     return candidate.isoformat()
 
