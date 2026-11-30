@@ -334,8 +334,17 @@ def execute_ffmpeg(
             "[0:v]"
             "scale=1080:1920:force_original_aspect_ratio=decrease,"
             "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
-            "setsar=1[vbase]"
+            "setsar=1[vbg]"
         )
+        if resolved_banner:
+            banner_input_idx = next_input_idx
+            next_input_idx += 1
+            base += (
+                f";[{banner_input_idx}:v]scale=1080:-2,format=rgba[banner];"
+                f"[vbg][banner]overlay=(W-w)/2:H-h[vbase]"
+            )
+        else:
+            base += ";[vbg]null[vbase]"
 
     else:
         src_w, src_h = _get_video_dimensions(input_vid)

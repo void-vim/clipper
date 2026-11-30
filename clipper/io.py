@@ -41,6 +41,7 @@ def parse_srt_file(path: str) -> tuple:
     transcript = []
     word_data = []
     blocks = re.split(r"\n\s*\n", content.strip())
+    cues = []
     for block in blocks:
         lines = [line.strip() for line in block.splitlines() if line.strip()]
         if len(lines) < 2:
@@ -54,6 +55,16 @@ def parse_srt_file(path: str) -> tuple:
         text = " ".join(lines[2:]).strip()
         if not text:
             continue
+        cues.append((start, end, text))
+
+    cues.sort(key=lambda cue: (cue[0], cue[1]))
+    for index, (start, end, text) in enumerate(cues):
+        if index + 1 < len(cues):
+            next_start = cues[index + 1][0]
+            if next_start > start:
+                end = min(end, next_start)
+        if end <= start:
+            end = start + 0.001
         transcript.append({"start": start, "end": end, "text": text})
 
         words = text.split()
