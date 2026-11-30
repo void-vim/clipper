@@ -293,7 +293,7 @@ def execute_ffmpeg(
     if mode not in ("normal", "streamer", "full", "fit", "contain"):
         raise ValueError(f"Unsupported rendering mode: {mode}")
 
-    resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
+    resolved_banner = _resolve_banner_path(banner_path) if mode in ("normal", "full") else None
     resolved_watermark = None
     watermark_text = None
     if watermark_path:
@@ -330,6 +330,11 @@ def execute_ffmpeg(
         )
 
     elif mode == "full":
+        _src_w, _src_h = _get_video_dimensions(input_vid)
+        _scaled_h = round(_src_h * (1080.0 / _src_w))
+        if _scaled_h > 1920:
+            _scaled_h = round(_src_h * (1920.0 / _src_h))
+        fg_bottom_full = (1920.0 + _scaled_h) / 2.0
         base = (
             "[0:v]"
             "scale=1080:1920:force_original_aspect_ratio=decrease,"
@@ -341,7 +346,7 @@ def execute_ffmpeg(
             next_input_idx += 1
             base += (
                 f";[{banner_input_idx}:v]scale=1080:-2,format=rgba[banner];"
-                f"[vbg][banner]overlay=(W-w)/2:H-h[vbase]"
+                f"[vbg][banner]overlay=(W-w)/2:{fg_bottom_full:.1f}[vbase]"
             )
         else:
             base += ";[vbg]null[vbase]"
@@ -385,7 +390,13 @@ def execute_ffmpeg(
 
     if resolved_watermark and watermark_input_idx is not None:
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
-        if mode == "normal":
+        if mode in ("normal", "full"):
+            if mode == "full":
+                src_w, src_h = _get_video_dimensions(input_vid)
+                scaled_h = round(src_h * (1080.0 / src_w))
+                if scaled_h > 1920:
+                    scaled_h = round(src_h * (1920.0 / src_h))
+                fg_bottom = (1920.0 + scaled_h) / 2.0
             filter_parts.append(f"[{current}][wmmedia]overlay=(W-w)/2:{fg_bottom:.1f}-h-{WATERMARK_GAP}[vwm]")
         else:
             filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{WATERMARK_GAP}[vwm]")

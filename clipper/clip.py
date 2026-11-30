@@ -12,6 +12,22 @@ def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) 
     fg_bottom = (1920 + fg_h) / 2.0
     return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
+def _compute_full_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
+    src_w, src_h = _get_video_dimensions(input_video)
+    scaled_h = round(src_h * (1080.0 / src_w))
+    if scaled_h > 1920:
+        scaled_h = round(src_h * (1920.0 / src_h))
+    fg_bottom = (1920.0 + scaled_h) / 2.0
+    return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
+
+def _compute_full_hook_y(input_video: str) -> float:
+    src_w, src_h = _get_video_dimensions(input_video)
+    scaled_h = round(src_h * (1080.0 / src_w))
+    if scaled_h > 1920:
+        scaled_h = round(src_h * (1920.0 / src_h))
+    fg_top = (1920.0 - scaled_h) / 2.0
+    return fg_top + 40.0
+
 def render_single_clip(
     input_video,
     base_name,
@@ -42,8 +58,15 @@ def render_single_clip(
     output_clip = os.path.join(video_output_dir, f"{output_name}.mp4")
     temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
-    karaoke_y = _compute_normal_karaoke_y(input_video) if mode == "normal" else None
-    hook_y = (compute_normal_fg_bounds(input_video)[0]+40.0) if mode == "normal" else None
+    if mode == "normal":
+        karaoke_y = _compute_normal_karaoke_y(input_video)
+        hook_y = compute_normal_fg_bounds(input_video)[0] + 40.0
+    elif mode == "full":
+        karaoke_y = _compute_full_karaoke_y(input_video)
+        hook_y = _compute_full_hook_y(input_video)
+    else:
+        karaoke_y = None
+        hook_y = None
     create_ass_file(
         word_data,
         start_time,
