@@ -218,8 +218,7 @@ def schedule_youtube(clip_path, title=None, tags=None, description=None, now=Fal
     body = {
         "snippet": {
             "title": title,
-            "description": description or title or ""
-            "tags": tags,
+            "description": description or title or "",
             "categoryId": "24"
         },
         "status": {
