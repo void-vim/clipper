@@ -17,8 +17,21 @@ def _scan_output_clips():
 
 
 def _load_upload_list():
-    """Return list of (clip_path, title, tags) by scanning output/."""
-    return [(c, None, None) for c in _scan_output_clips()]
+    """Return list of (clip_path, title, desc) by scanning output/."""
+    out = []
+    for c in _scan_output_clips():
+        sidecar = os.path.splitext(c)[0] + ".json"
+        desc = None
+        if os.path.exists(sidecar):
+            try:
+                import json
+                with open(sidecar) as f:
+                    data = json.load(f)
+                desc = data.get("desc")
+            except Exception:
+                pass
+        out.append((c, None, desc))
+    return out
 
 
 def main():
@@ -28,12 +41,12 @@ def main():
         return
 
     log("INFO", f"Found {len(clips)} clip(s) to schedule.")
-    for clip_path, title, tags in clips:
+    for clip_path, title, desc in clips:
         if not os.path.exists(clip_path):
             log("WARN", f"Clip not found, skipping: {short_path(clip_path)}")
             continue
-        schedule_youtube(clip_path, title=title, tags=tags)
-        schedule_meta(clip_path, caption=title, tags=tags)
+        schedule_youtube(clip_path, title=title, description=desc)
+        schedule_meta(clip_path, caption=desc or title)
 
     log("INFO", "Upload scheduling complete.")
 

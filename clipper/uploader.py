@@ -180,7 +180,7 @@ def _publish_ig_reel(clip_path, caption):
     return media_id, None
 
 
-def schedule_youtube(clip_path, title=None, tags=None, now=False):
+def schedule_youtube(clip_path, title=None, tags=None, description=None, now=False):
     if not os.path.exists(YT_CLIENT_SECRET):
         log("WARN", f"[youtube] client secret not found at {YT_CLIENT_SECRET}, skipping.")
         return load_state()
@@ -218,7 +218,7 @@ def schedule_youtube(clip_path, title=None, tags=None, now=False):
     body = {
         "snippet": {
             "title": title,
-            "description": "podcast highlight.",
+            "description": description or title or ""
             "tags": tags,
             "categoryId": "24"
         },

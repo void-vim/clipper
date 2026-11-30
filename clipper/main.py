@@ -196,6 +196,7 @@ def main():
                         thumb_bot,
                         clip_banner,
                         clip_watermark,
+                        (item.get("desc") or "").strip() or None,
                     ))
                 break
         if batch_clips:
@@ -282,7 +283,7 @@ def main():
             else:
                 batch_facecam_crop = None
 
-            for i, (s, e, h, bot_t, clip_banner, clip_watermark) in enumerate(batch_clips, start=1):
+            for i, (s, e, h, bot_t, clip_banner, clip_watermark, desc) in enumerate(batch_clips, start=1):
                 log("INFO", f"[{i}/{len(batch_clips)}] Rendering {s:.2f}s - {e:.2f}s \"{h}\"")
                 out = render_single_clip(
                     input_video,
@@ -306,6 +307,9 @@ def main():
                     facecam_crop=batch_facecam_crop,
                 )
                 prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
+                sidecar = os.path.splitext(out)[0] + ".json"
+                with open(sidecar, "w") as f:
+                    json.dump({"desc": desc}, f)
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
