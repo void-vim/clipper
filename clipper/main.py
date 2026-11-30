@@ -8,11 +8,10 @@ import time
 
 from clipper.clip import render_single_clip
 from clipper.config import OUTPUT_DIR
-from clipper.io import load_transcript_file
+from clipper.io import load_transcript_file, parse_srt_file
 from clipper.renderer import render_thumbnail, prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
-from clipper.transcript_yt import parse_youtube_transcript
 from clipper.uploader import schedule_meta, schedule_youtube
 from clipper.utils import log, short_path, detect_facecam_crop
 
@@ -207,7 +206,7 @@ def main():
     outputs = []
 
     base_name = os.path.splitext(os.path.basename(input_video))[0]
-    raw_transcript_file = os.path.join("./input", f"{base_name}_raw.txt")
+    raw_transcript_file = os.path.join("./input", f"{base_name}.srt")
     transcript_file = os.path.join("./input", f"{base_name}.txt")
     word_transcript_file = os.path.join("./input", f"{base_name}.json")
 
@@ -239,7 +238,7 @@ def main():
             log("INFO", f"Found raw YouTube transcript: {raw_transcript_file}")
             with open(raw_transcript_file, "r", encoding="utf-8") as f:
                 raw_text = f.read()
-            transcript, word_data = parse_youtube_transcript(raw_text)
+            transcript, word_data = parse_srt_file(raw_transcript_file)
             with open(transcript_file, "w", encoding="utf-8") as f:
                 for item in transcript:
                     f.write(f"[{item['start']:.2f} - {item['end']:.2f}] {item['text']}\n")

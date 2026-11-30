@@ -1,3 +1,5 @@
+import re
+
 from clipper.utils import log
 
 def get_transcript_paths(input_video: str):
@@ -24,3 +26,43 @@ def load_transcript_file(path: str) -> list:
             except ValueError:
                 continue
     return transcript
+
+
+def _srt_time_to_seconds(value: str) -> float:
+    value = value.strip().replace(",", ".")
+    hours, minutes, seconds = value.split(":")
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def parse_srt_file(path: str) -> tuple:
+    with open(path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    transcript = []
+    word_data = []
+    blocks = re.split(r"\n\s*\n", content.strip())
+    for block in blocks:
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if len(lines) < 2:
+            continue
+        timing_line = lines[1] if "-->" in lines[1] else None
+        if timing_line is None:
+            continue
+        start_str, end_str = [part.strip() for part in timing_line.split("-->")]
+        start = _srt_time_to_seconds(start_str)
+        end = _srt_time_to_seconds(end_str)
+        text = " ".join(lines[2:]).strip()
+        if not text:
+            continue
+        transcript.append({"start": start, "end": end, "text": text})
+
+        words = text.split()
+        if words:
+            duration = max(end - start, 0.001)
+            step = duration / len(words)
+            for index, word in enumerate(words):
+                word_start = start + index * step
+                word_end = word_start + step
+                word_data.append({"start": word_start, "end": word_end, "text": word})
+
+    return transcript, word_data

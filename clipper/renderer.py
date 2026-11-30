@@ -287,8 +287,10 @@ def execute_ffmpeg(
     watermark_path: str = None,
 ):
     log("INFO", "Executing FFmpeg render pipeline...")
+    if mode in ("fit", "contain"):
+        mode = "full"
 
-    if mode not in ("normal", "streamer"):
+    if mode not in ("normal", "streamer", "full", "fit", "contain"):
         raise ValueError(f"Unsupported rendering mode: {mode}")
 
     resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
@@ -325,6 +327,14 @@ def execute_ffmpeg(
             "crop=1080:960,"
             "setsar=1[cam];"
             "[game][cam]vstack=inputs=2[vbase]"
+        )
+
+    elif mode == "full":
+        base = (
+            "[0:v]"
+            "scale=1080:1920:force_original_aspect_ratio=decrease,"
+            "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
+            "setsar=1[vbase]"
         )
 
     else:
@@ -510,8 +520,10 @@ def render_thumbnail(
     facecam_crop: dict = None,
 ):
     log("INFO", "Executing FFmpeg thumbnail render...")
+    if mode in ("fit", "contain"):
+        mode = "full"
 
-    if mode not in ("normal", "streamer"):
+    if mode not in ("normal", "streamer", "full", "fit", "contain"):
         raise ValueError(f"Unsupported thumbnail mode: {mode}")
 
     if mode == "streamer":
