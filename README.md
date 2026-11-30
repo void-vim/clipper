@@ -17,9 +17,8 @@ python -m clipper
 # Schedule all rendered clips to YouTube + Meta (08:00 AM ET)
 python -m clipper.upload
 
-# Schedule with custom title/tags (optional upload.json)
-cp upload.json.example upload.json
-python -m clipper.upload
+# Schedule all rendered clips to YouTube + Meta (05:00 pM ET)
+python -m clipper.upload --now
 ```
 
 ## Upload Configuration
@@ -35,8 +34,6 @@ Copy `example.env` to `.env` and fill in:
 # Meta (Facebook + Instagram)
 META_PAGE_TOKEN=your_page_token
 IG_ACCOUNT_ID=your_ig_business_id
-META_API_VERSION=v25.0
+META_API_VERSION=v27.0
 
-# Optional: skip dates already manually scheduled
-UPLOAD_START_DATE=2026-12-01
 ```

@@ -1,14 +1,9 @@
-import json
 import os
 import sys
 
 from clipper.config import OUTPUT_DIR
 from clipper.uploader import schedule_youtube, schedule_meta
 from clipper.utils import log,short_path
-
-UPLOAD_FILE = "upload.json"
-
-
 
 def _scan_output_clips():
     clips = []
@@ -22,18 +17,7 @@ def _scan_output_clips():
 
 
 def _load_upload_list():
-    """Return list of (clip_path, title, tags) from upload.json or scan output/."""
-    if os.path.exists(UPLOAD_FILE):
-        with open(UPLOAD_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            result = []
-            for item in data:
-                if isinstance(item, str):
-                    result.append((item, None, None))
-                elif isinstance(item, dict):
-                    result.append((item.get("clip"), item.get("title"), item.get("tags")))
-            return result
+    """Return list of (clip_path, title, tags) by scanning output/."""
     return [(c, None, None) for c in _scan_output_clips()]
 
 

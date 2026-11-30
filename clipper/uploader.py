@@ -19,8 +19,6 @@ YT_TOKEN_PATH = os.environ.get("YT_TOKEN_PATH", "token.json")
 META_PAGE_TOKEN = os.environ.get("META_PAGE_TOKEN", "")
 IG_ACCOUNT_ID = ""  # Instagram upload disabled
 META_API_VERSION = "v25.0"
-UPLOAD_START_DATE = os.environ.get("UPLOAD_START_DATE", "")
-
 
 
 def load_state():
@@ -34,18 +32,6 @@ def load_state():
 def save_state(state):
     with open(STATE_PATH, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
-
-
-def _effective_today():
-    today = datetime.now(ET).date()
-    if UPLOAD_START_DATE:
-        try:
-            start = datetime.strptime(UPLOAD_START_DATE, "%Y-%m-%d").date()
-            if start > today:
-                today = start
-        except ValueError:
-            pass
-    return today
 
 
 def _latest_scheduled_dt(state, platform):
@@ -71,7 +57,7 @@ def _latest_scheduled_dt(state, platform):
 
 def next_publish_time(state, platform, now_mode=False):
     now = datetime.now(ET)
-    today = _effective_today()
+    today = datetime.now(ET).date()
 
     if now_mode:
         slot_hour = 17
