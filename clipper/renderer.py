@@ -523,7 +523,7 @@ def prepend_thumbnail_to_video(video_path: str, thumb_path: str, duration: float
         _run_ffmpeg(cmd, "FFmpeg thumbnail prepend failed")
         shutil.move(tmp_out, video_path)
         os.remove(thumb_path)
-        log("INFO", f"Prepended and removed thumbnail {short_path(thumb_path)} for {short_path(video_path)}")
+        log("INFO", f"Prepended and removed thumbnail")
     finally:
         if os.path.exists(tmp_out):
             os.remove(tmp_out)

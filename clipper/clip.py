@@ -26,7 +26,7 @@ def _compute_full_hook_y(input_video: str) -> float:
     if scaled_h > 1920:
         scaled_h = round(src_h * (1920.0 / src_h))
     fg_top = (1920.0 - scaled_h) / 2.0
-    return fg_top + 40.0
+    return fg_top
 
 def render_single_clip(
     input_video,
@@ -60,7 +60,7 @@ def render_single_clip(
 
     if mode == "normal":
         karaoke_y = _compute_normal_karaoke_y(input_video)
-        hook_y = compute_normal_fg_bounds(input_video)[0] + 40.0
+        hook_y = compute_normal_fg_bounds(input_video)[0]
     elif mode == "full":
         karaoke_y = _compute_full_karaoke_y(input_video)
         hook_y = _compute_full_hook_y(input_video)
