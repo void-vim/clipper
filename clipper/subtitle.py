@@ -123,7 +123,7 @@ def _build_hook_events(
 
     wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=35)
     lines = [escape_ass_text(line) for line in wrapped.split("\n")]
-    hook_end = format_ass_timestamp(duration)
+    hook_end = format_ass_timestamp(min(duration, 10.0))
     base_y = hook_y if hook_y is not None else 400.0
     line_height = 70
     start_y = base_y - (len(lines) - 1) * line_height / 2
