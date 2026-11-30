@@ -275,7 +275,8 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
                 "access_token": META_PAGE_TOKEN,
                 "description": text,
                 "published": "false",
-                "scheduled_publish_time": publish_ts
+                "scheduled_publish_time": publish_ts,
+                "crosspost_to_instagram": "true"
             }, files={"file": video_file})
         fb_data = fb_resp.json()
         fb_id = fb_data.get("id", "")
