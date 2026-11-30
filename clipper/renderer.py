@@ -351,7 +351,7 @@ def execute_ffmpeg(
             next_input_idx += 1
             y_pos = f"min(H-h\\,{fg_bottom:.1f})"
             base += (
-                f";[{banner_input_idx}:v]scale=900:-2,format=rgba[banner];"
+                f";[{banner_input_idx}:v]scale=1080:-2,format=rgba[banner];"
                 f"[vfg][banner]overlay=(W-w)/2:{y_pos}[vbase]"
             )
         else:
@@ -437,11 +437,11 @@ def execute_ffmpeg(
         "-i", input_vid,
     ]
 
-    if banner_input_idx is not None:
-        cmd += ["-stream_loop", "-1", "-i", resolved_banner]
-
     if resolved_watermark:
         cmd += ["-stream_loop", "-1", "-i", resolved_watermark]
+
+    if banner_input_idx is not None:
+        cmd += ["-stream_loop", "-1", "-i", resolved_banner]
 
     for _, event in sticker_inputs:
         cmd += ["-i", event["path"]]
