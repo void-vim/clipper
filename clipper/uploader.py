@@ -82,7 +82,7 @@ def next_publish_time(state, platform, now_mode=False):
 
     slots = lambda d: [datetime.combine(d, time(h, UPLOAD_MINUTE), tzinfo=ET) for h in UPLOAD_HOURS]
 
-    latest_dt = _latest_scheduled_dt(state, None)
+    latest_dt = _latest_scheduled_dt(state, platform)
 
     if latest_dt is not None:
         base_date = max(today, latest_dt.date())
