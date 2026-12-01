@@ -55,15 +55,23 @@ def _latest_scheduled_dt(state, platform):
     return latest
 
 
-def next_publish_time(state, platform, now_mode=False):
+def next_publish_time(state, platform, now_mode=False, start_date=None):
     now = datetime.now(ET)
     today = datetime.now(ET).date()
 
     if now_mode:
         slot_hour = 17
-        candidate_dt = datetime.combine(today, time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
-        if candidate_dt <= now:
-            candidate_dt = datetime.combine(today + timedelta(days=1), time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
+        if start_date:
+            base_date = datetime.fromisoformat(start_date).date()
+        else:
+            base_date = today
+        latest_dt = _latest_scheduled_dt(state, platform)
+        candidate_dt = datetime.combine(base_date, time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
+        if candidate_dt <= now and base_date == today:
+            candidate_dt = datetime.combine(base_date + timedelta(days=1), time(slot_hour, UPLOAD_MINUTE), tzinfo=ET)
+        if latest_dt is not None:
+            while candidate_dt <= latest_dt:
+                candidate_dt = candidate_dt + timedelta(days=1)
         return candidate_dt.isoformat()
 
     slots = lambda d: [datetime.combine(d, time(h, UPLOAD_MINUTE), tzinfo=ET) for h in UPLOAD_HOURS]
@@ -180,7 +188,7 @@ def _publish_ig_reel(clip_path, caption):
     return media_id, None
 
 
-def schedule_youtube(clip_path, title=None, tags=None, description=None, now=False):
+def schedule_youtube(clip_path, title=None, tags=None, description=None, now=False, start_date=None):
     if not os.path.exists(YT_CLIENT_SECRET):
         log("WARN", f"[youtube] client secret not found at {YT_CLIENT_SECRET}, skipping.")
         return load_state()
@@ -188,7 +196,7 @@ def schedule_youtube(clip_path, title=None, tags=None, description=None, now=Fal
     if is_uploaded(state, clip_path, "youtube"):
         log("INFO", f"[youtube] already scheduled: {short_path(clip_path)}")
         return state
-    scheduled_for = next_publish_time(state, "youtube", now_mode=now)
+    scheduled_for = next_publish_time(state, "youtube", now_mode=now, start_date=start_date)
 
     from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError, ResumableUploadError
@@ -246,7 +254,7 @@ def schedule_youtube(clip_path, title=None, tags=None, description=None, now=Fal
     return state
 
 
-def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=False):
+def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=False, start_date=None):
     if not META_PAGE_TOKEN:
         log("WARN", "[meta] META_PAGE_TOKEN not set, skipping.")
         return load_state()
@@ -261,7 +269,7 @@ def schedule_meta(clip_path, caption=None, tags=None, ig_video_url=None, now=Fal
     text = caption or default_title(clip_path)
 
     if need_fb:
-        scheduled_for = next_publish_time(state, "meta", now_mode=now)
+        scheduled_for = next_publish_time(state, "meta", now_mode=now, start_date=start_date)
         publish_dt = datetime.fromisoformat(scheduled_for)
         min_dt = datetime.now(ET) + timedelta(minutes=15)
         if publish_dt < min_dt:

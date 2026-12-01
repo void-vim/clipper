@@ -1,9 +1,10 @@
+import argparse
 import os
 import sys
 
 from clipper.config import OUTPUT_DIR
 from clipper.uploader import schedule_youtube, schedule_meta
-from clipper.utils import log,short_path
+from clipper.utils import log, short_path
 
 def _scan_output_clips():
     clips = []
@@ -17,7 +18,6 @@ def _scan_output_clips():
 
 
 def _load_upload_list():
-    """Return list of (clip_path, title, desc) by scanning output/."""
     out = []
     for c in _scan_output_clips():
         sidecar = os.path.splitext(c)[0] + ".json"
@@ -35,6 +35,10 @@ def _load_upload_list():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--date", nargs="?", const=True, default=None)
+    args = parser.parse_args()
+
     clips = _load_upload_list()
     if not clips:
         log("INFO", "No clips found to upload.")
@@ -45,8 +49,10 @@ def main():
         if not os.path.exists(clip_path):
             log("WARN", f"Clip not found, skipping: {short_path(clip_path)}")
             continue
-        schedule_youtube(clip_path, title=title, description=desc)
-        schedule_meta(clip_path, caption=desc or title)
+        now_flag = args.date is not None
+        start_date = args.date if isinstance(args.date, str) else None
+        schedule_youtube(clip_path, title=title, description=desc, now=now_flag, start_date=start_date)
+        schedule_meta(clip_path, caption=desc or title, now=now_flag, start_date=start_date)
 
     log("INFO", "Upload scheduling complete.")
 

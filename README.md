@@ -17,8 +17,9 @@ python -m clipper
 # Schedule all rendered clips to YouTube + Meta (08:00 AM ET)
 python -m clipper.upload
 
-# Schedule all rendered clips to YouTube + Meta (05:00 pM ET)
-python -m clipper.upload --now
+# Schedule all rendered clips to YouTube + Meta (05:00 PM ET)
+python -m clipper.upload --date # Schedule today at 5PM
+python -m clipper.upload --date 2026-01-26 # Schedule start at date 26 5pm
 ```
 
 ## Upload Configuration
