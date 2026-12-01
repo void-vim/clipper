@@ -487,6 +487,7 @@ def execute_ffmpeg(
         "-pix_fmt", "yuv420p",
         "-c:a", "aac",
         "-movflags", "+faststart",
+        "-shortest",
         out_file,
     ]
 
