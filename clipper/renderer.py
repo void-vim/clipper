@@ -390,14 +390,18 @@ def execute_ffmpeg(
 
     if resolved_watermark and watermark_input_idx is not None:
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
-        if mode in ("normal", "full"):
-            if mode == "full":
-                src_w, src_h = _get_video_dimensions(input_vid)
-                scaled_h = round(src_h * (1080.0 / src_w))
-                if scaled_h > 1920:
-                    scaled_h = round(src_h * (1920.0 / src_h))
-                fg_bottom = (1920.0 + scaled_h) / 2.0
-            filter_parts.append(f"[{current}][wmmedia]overlay=(W-w)/2:{fg_bottom:.1f}-h-{WATERMARK_GAP}[vwm]")
+        if mode == "full":
+            _sw, _sh = _get_video_dimensions(input_vid)
+            _sch = round(_sh * (1080.0 / _sw))
+            if _sch > 1920:
+                _sch = round(_sh * (1920.0 / _sh))
+            _top = (1920.0 - _sch) / 2.0
+            filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{_top + WATERMARK_GAP}[vwm]")
+        elif mode == "normal":
+            _sw, _sh = _get_video_dimensions(input_vid)
+            _fh = round((_sh * (1620.0 / _sw)) / 2) * 2
+            _top = (1920.0 - _fh) / 2.0
+            filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{_top + WATERMARK_GAP}[vwm]")
         else:
             filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{WATERMARK_GAP}[vwm]")
         current = "vwm"
