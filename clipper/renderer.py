@@ -27,9 +27,6 @@ STICKER_MAP = {
     # awe.png
     "oh my god": "awe.png",
     "no way": "awe.png",
-    "wow": "awe.png",
-    "whoa": "awe.png",
-    "unbelievable": "awe.png",
     # bicep_muscle.png
     "too strong": "bicep_muscle.png",
     "gym time": "bicep_muscle.png",
@@ -70,6 +67,7 @@ STICKER_MAP = {
     "mindblown": "exploding_head.png",
     "head exploded": "exploding_head.png",
     "shocked": "exploding_head.png",
+    "unbelievable": "exploding_head.png",
     # fearful.png
     "i'm scared": "fearful.png",
     "im scared": "fearful.png",

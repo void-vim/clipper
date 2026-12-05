@@ -1,7 +1,7 @@
 import os
 from zoneinfo import ZoneInfo
 
-WHISPER_MODEL = "medium"
+WHISPER_MODEL = "small"
 DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 1  # 3-4 words visible at once
 FONT_NAME = "Luckiest Guy"  # must match font's internal name, not filename use `fc-scan --format "%{family}\n" input/font/LuckiestGuy.ttf`

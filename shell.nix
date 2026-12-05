@@ -2,30 +2,38 @@
 pkgs.mkShell {
   buildInputs = with pkgs; [
     python3
+    uv
     ffmpeg
     zlib
     libsndfile
   ];
 
   shellHook = ''
-        export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib:${pkgs.libsndfile}/lib:$LD_LIBRARY_PATH"
+    export LD_LIBRARY_PATH="${pkgs.stdenv.cc.cc.lib}/lib:${pkgs.zlib}/lib:${pkgs.libsndfile}/lib:$LD_LIBRARY_PATH"
 
-        if [ ! -d .venv ]; then
-          echo "[INFO] Creating Python virtual environment..."
-          python -m venv .venv
-          echo "[INFO] Installing faster-whisper..."
-        fi
-        source .venv/bin/activate
-        .venv/bin/pip install --upgrade pip
-        .venv/bin/pip install faster-whisper google-api-python-client google-auth-oauthlib requests python-dotenv opencv-python
+    if [ ! -d .venv ]; then
+      echo "[INFO] Creating Python virtual environment..."
+      uv venv .venv
+      echo "[INFO] Installing dependencies..."
+      uv pip install --python .venv/bin/python \
+        "av<19" \
+        faster-whisper \
+        google-api-python-client \
+        google-auth-oauthlib \
+        requests \
+        python-dotenv \
+        opencv-python
+    fi
 
-        echo "[INFO] Pre-downloading Whisper medium model..."
-        .venv/bin/python - <<'PY'
-    from faster_whisper import WhisperModel
-    WhisperModel("medium", device="cpu", compute_type="int8")
-    print("[INFO] Whisper medium model ready.")
-    PY
+    source .venv/bin/activate
 
-        echo "[INFO] run: python -m clipper <input_video> <background_video>"
+    echo "[INFO] Pre-downloading Whisper small model..."
+    .venv/bin/python - <<'PY'
+from faster_whisper import WhisperModel
+WhisperModel("small", device="cpu", compute_type="int8")
+print("[INFO] Whisper Small model ready.")
+PY
+
+    echo "[INFO] run: python -m clipper"
   '';
 }
