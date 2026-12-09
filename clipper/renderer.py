@@ -9,7 +9,7 @@ from clipper.config import FONT_DIR, STICKER_DIR, WATERMARK_GAP
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 
-VALID_MODES = ("normal", "streamer", "full-landscape")
+VALID_MODES = ("normal", "streamer", "full-landscape", "full-portrait")
 
 
 STICKER_MAP = {
@@ -450,6 +450,14 @@ def execute_ffmpeg(
             )
         else:
             base += ";[vbg]null[vbase]"
+
+    elif mode == "full-portrait":
+        base = (
+            "[0:v]"
+            "scale=1080:1920:force_original_aspect_ratio=increase,"
+            "crop=1080:1920,"
+            "setsar=1[vbase]"
+        )
 
     else:
         src_w, src_h = _get_video_dimensions(input_vid)

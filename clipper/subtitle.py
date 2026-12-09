@@ -172,6 +172,7 @@ def _build_hook_events(
     line_height = _scale_size(70, text_scale)
     margin = padding
     start_y = base_y - margin - (len(lines) - 1) * line_height
+    start_y = max(start_y, line_height + padding)
 
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"

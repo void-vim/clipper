@@ -39,6 +39,10 @@ def _compute_full_landscape_hook_y(input_video: str) -> float:
     fg_top = (1920.0 - scaled_h) / 2.0
     return fg_top
 
+def _compute_full_portrait_karaoke_y(lift_from_bottom: float = 600.0) -> float:
+    return 1920.0 - lift_from_bottom
+
+
 def render_single_clip(
     input_video,
     base_name,
@@ -79,6 +83,9 @@ def render_single_clip(
         hook_y = _compute_full_landscape_hook_y(input_video)
         text_scale = FULL_LANDSCAPE_TEXT_SCALE
         hook_scale = FULL_LANDSCAPE_HOOK_SCALE
+    elif mode == "full-portrait":
+        karaoke_y = _compute_full_portrait_karaoke_y()
+        hook_y = None
     else:
         karaoke_y = None
         hook_y = None
@@ -87,7 +94,7 @@ def render_single_clip(
         start_time,
         end_time,
         temp_ass_file,
-        hook_text=None if mode == "streamer" else hook_text,
+        hook_text=None if mode in ("streamer", "full-portrait") else hook_text,
         center_karaoke=(mode == "streamer"),
         karaoke_y=karaoke_y,
         hook_y=hook_y,
