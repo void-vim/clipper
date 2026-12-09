@@ -9,6 +9,9 @@ from clipper.config import FONT_DIR, STICKER_DIR, WATERMARK_GAP
 from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
 
 
+VALID_MODES = ("normal", "streamer", "full-landscape")
+
+
 STICKER_MAP = {
     # latin_cross.png
     "jesus christ": "latin_cross.png",
@@ -313,6 +316,15 @@ def pick_sticker(text: str) -> str | None:
                 return path
     return None
 
+def normalize_mode(mode: str | None) -> str:
+    resolved = (mode or "normal").strip().lower()
+    if resolved not in VALID_MODES:
+        raise ValueError(
+            f"Unsupported rendering mode: {mode} (expected one of: {', '.join(VALID_MODES)})"
+        )
+    return resolved
+
+
 def _build_ass_filter(ass_file: str) -> str:
     escaped_ass = escape_filter_path(ass_file)
     if os.path.isdir(FONT_DIR):
@@ -379,13 +391,9 @@ def execute_ffmpeg(
     watermark_path: str = None,
 ):
     log("INFO", "Executing FFmpeg render pipeline...")
-    if mode in ("fit", "contain"):
-        mode = "full"
+    mode = normalize_mode(mode)
 
-    if mode not in ("normal", "streamer", "full", "fit", "contain"):
-        raise ValueError(f"Unsupported rendering mode: {mode}")
-
-    resolved_banner = _resolve_banner_path(banner_path) if mode in ("normal", "full") else None
+    resolved_banner = _resolve_banner_path(banner_path) if mode in ("normal", "full-landscape") else None
     resolved_watermark = None
     watermark_text = None
     if watermark_path:
@@ -421,12 +429,12 @@ def execute_ffmpeg(
             "[game][cam]vstack=inputs=2[vbase]"
         )
 
-    elif mode == "full":
+    elif mode == "full-landscape":
         _src_w, _src_h = _get_video_dimensions(input_vid)
         _scaled_h = round(_src_h * (1080.0 / _src_w))
         if _scaled_h > 1920:
             _scaled_h = round(_src_h * (1920.0 / _src_h))
-        fg_bottom_full = (1920.0 + _scaled_h) / 2.0
+        fg_bottom_landscape = (1920.0 + _scaled_h) / 2.0
         base = (
             "[0:v]"
             "scale=1080:1920:force_original_aspect_ratio=decrease,"
@@ -438,7 +446,7 @@ def execute_ffmpeg(
             next_input_idx += 1
             base += (
                 f";[{banner_input_idx}:v]scale=1080:-2,format=rgba[banner];"
-                f"[vbg][banner]overlay=(W-w)/2:{fg_bottom_full:.1f}[vbase]"
+                f"[vbg][banner]overlay=(W-w)/2:{fg_bottom_landscape:.1f}[vbase]"
             )
         else:
             base += ";[vbg]null[vbase]"
@@ -482,7 +490,7 @@ def execute_ffmpeg(
 
     if resolved_watermark and watermark_input_idx is not None:
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
-        if mode == "full":
+        if mode == "full-landscape":
             _sw, _sh = _get_video_dimensions(input_vid)
             _sch = round(_sh * (1080.0 / _sw))
             if _sch > 1920:
@@ -637,11 +645,7 @@ def render_thumbnail(
     facecam_crop: dict = None,
 ):
     log("INFO", "Executing FFmpeg thumbnail render...")
-    if mode in ("fit", "contain"):
-        mode = "full"
-
-    if mode not in ("normal", "streamer", "full", "fit", "contain"):
-        raise ValueError(f"Unsupported thumbnail mode: {mode}")
+    mode = normalize_mode(mode)
 
     if mode == "streamer":
         x, y, w, h = _validate_facecam_crop(facecam_crop)

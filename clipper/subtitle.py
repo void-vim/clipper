@@ -59,8 +59,13 @@ def create_ass_file(
     center_karaoke=False,
     karaoke_y: float | None = None,
     hook_y: float | None = None,
+    text_scale: float = 1.0,
+    hook_scale: float | None = None,
 ):
     log("INFO", f"Writing karaoke ASS subtitle file")
+
+    if hook_scale is None:
+        hook_scale = text_scale
 
     if hook_text:
         hook_text = hook_text.upper()
@@ -71,15 +76,23 @@ def create_ass_file(
     ]
 
     duration = end_time - start_time
+    karaoke_size = _scale_size(KARAOKE_FONT_SIZE, text_scale)
+    hook_size = _scale_size(HOOK_VIDEO_FONT_SIZE, hook_scale)
+    hook_padding = _scale_size(HOOK_BOX_PADDING, hook_scale)
+
     header = ASS_HEADER.format(
         karaoke_font=FONT_NAME,
-        karaoke_size=KARAOKE_FONT_SIZE,
+        karaoke_size=karaoke_size,
         hook_font=HOOK_FONT_NAME,
-        hook_size=HOOK_VIDEO_FONT_SIZE,
-        hook_padding=HOOK_BOX_PADDING,
+        hook_size=hook_size,
+        hook_padding=hook_padding,
     )
 
-    events = _build_hook_events(hook_text, duration, hook_y=hook_y) if hook_text else []
+    events = (
+        _build_hook_events(hook_text, duration, hook_y=hook_y, padding=hook_padding, text_scale=hook_scale)
+        if hook_text
+        else []
+    )
 
     events.extend(
         _build_karaoke_events(
@@ -89,6 +102,8 @@ def create_ass_file(
             words_in_range,
             center=center_karaoke,
             karaoke_y=karaoke_y,
+            font_size=karaoke_size,
+            active_font_size=_scale_size(KARAOKE_FONT_SIZE + 10, text_scale),
         )
     )
 
@@ -136,10 +151,16 @@ def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
         f.write("\n")
 
 
+def _scale_size(size: int, text_scale: float) -> int:
+    return max(1, round(size * text_scale))
+
+
 def _build_hook_events(
     hook_text: str,
     duration: float,
     hook_y: float | None = None,
+    padding: int = HOOK_BOX_PADDING,
+    text_scale: float = 1.0,
 ) -> list:
     if not hook_text:
         return []
@@ -148,11 +169,8 @@ def _build_hook_events(
     lines = [escape_ass_text(line) for line in wrapped.split("\n")]
     hook_end = format_ass_timestamp(min(duration, 10.0))
     base_y = hook_y if hook_y is not None else 400.0
-    line_height = 70
-    # Hook sits flush on the main video's top edge: the box grows HOOK_BOX_PADDING
-    # below the anchor, so anchoring the padding above the edge makes the box
-    # bottom land exactly on it - no gap, no crossing.
-    margin = HOOK_BOX_PADDING
+    line_height = _scale_size(70, text_scale)
+    margin = padding
     start_y = base_y - margin - (len(lines) - 1) * line_height
 
     return [
@@ -169,6 +187,8 @@ def _build_karaoke_events(
     words_in_range: list,
     center=False,
     karaoke_y: float | None = None,
+    font_size: int = KARAOKE_FONT_SIZE,
+    active_font_size: int = KARAOKE_FONT_SIZE + 10,
 ) -> list:
     events = []
 
@@ -206,9 +226,9 @@ def _build_karaoke_events(
 
                 if k == j:
                     parts.append(
-                        f"{{\\c&H0000FFFF&\\fs{KARAOKE_FONT_SIZE+10}}}"
+                        f"{{\\c&H0000FFFF&\\fs{active_font_size}}}"
                         f"{word_text}"
-                        f"{{\\c&H00FFFFFF&\\fs{KARAOKE_FONT_SIZE}}}"
+                        f"{{\\c&H00FFFFFF&\\fs{font_size}}}"
                     )
                 else:
                     parts.append(word_text)

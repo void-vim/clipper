@@ -3,7 +3,7 @@
     "input": "./input/video.mp4",
     "watermark": "txtfrompodcast" // text or media
     "banner": "./input/banner.mp4" // image or video
-    "mode": "streamer", // normal|streamer|full (fit/contain)"
+    "mode": "streamer", // normal|streamer|full-landscape
     "batch": [
       {
         "start_time": 2732.0,

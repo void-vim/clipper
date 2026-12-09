@@ -1,9 +1,20 @@
 import os
 
-from clipper.config import DEBUG, OUTPUT_DIR
+from clipper.config import (
+    DEBUG,
+    FULL_LANDSCAPE_HOOK_SCALE,
+    FULL_LANDSCAPE_TEXT_SCALE,
+    OUTPUT_DIR,
+)
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
-from clipper.renderer import execute_ffmpeg, pick_sticker, _get_video_dimensions, compute_normal_fg_bounds
+from clipper.renderer import (
+    execute_ffmpeg,
+    normalize_mode,
+    pick_sticker,
+    _get_video_dimensions,
+    compute_normal_fg_bounds,
+)
 
 def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
     src_w, src_h = _get_video_dimensions(input_video)
@@ -12,7 +23,7 @@ def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) 
     fg_bottom = (1920 + fg_h) / 2.0
     return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
-def _compute_full_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
+def _compute_full_landscape_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
     src_w, src_h = _get_video_dimensions(input_video)
     scaled_h = round(src_h * (1080.0 / src_w))
     if scaled_h > 1920:
@@ -20,7 +31,7 @@ def _compute_full_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) ->
     fg_bottom = (1920.0 + scaled_h) / 2.0
     return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
-def _compute_full_hook_y(input_video: str) -> float:
+def _compute_full_landscape_hook_y(input_video: str) -> float:
     src_w, src_h = _get_video_dimensions(input_video)
     scaled_h = round(src_h * (1080.0 / src_w))
     if scaled_h > 1920:
@@ -40,7 +51,7 @@ def render_single_clip(
     banner_path=None,
     watermark_path=None,
 ):
-    mode = (mode or "normal").strip().lower()
+    mode = normalize_mode(mode)
 
     log("INFO", f"Clip rendering mode: {mode}")
 
@@ -58,12 +69,16 @@ def render_single_clip(
     output_clip = os.path.join(video_output_dir, f"{output_name}.mp4")
     temp_ass_file = os.path.join(video_output_dir, f"{output_name}.ass")
 
+    text_scale = 1.0
+    hook_scale = 1.0
     if mode == "normal":
         karaoke_y = _compute_normal_karaoke_y(input_video)
         hook_y = compute_normal_fg_bounds(input_video)[0]
-    elif mode == "full":
-        karaoke_y = _compute_full_karaoke_y(input_video)
-        hook_y = _compute_full_hook_y(input_video)
+    elif mode == "full-landscape":
+        karaoke_y = _compute_full_landscape_karaoke_y(input_video)
+        hook_y = _compute_full_landscape_hook_y(input_video)
+        text_scale = FULL_LANDSCAPE_TEXT_SCALE
+        hook_scale = FULL_LANDSCAPE_HOOK_SCALE
     else:
         karaoke_y = None
         hook_y = None
@@ -76,6 +91,8 @@ def render_single_clip(
         center_karaoke=(mode == "streamer"),
         karaoke_y=karaoke_y,
         hook_y=hook_y,
+        text_scale=text_scale,
+        hook_scale=hook_scale,
     )
 
     with open(temp_ass_file, "r", encoding="utf-8") as f:

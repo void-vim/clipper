@@ -9,7 +9,7 @@ import time
 from clipper.clip import render_single_clip
 from clipper.config import OUTPUT_DIR
 from clipper.io import load_transcript_file, parse_srt_file
-from clipper.renderer import render_thumbnail, prepend_thumbnail_to_video
+from clipper.renderer import VALID_MODES, render_thumbnail, prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.transcriber import transcribe_video
 from clipper.uploader import schedule_meta, schedule_youtube
@@ -114,7 +114,7 @@ def parse_args():
     p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
     p.add_argument("--now", action="store_true", help="Schedule for today (or tomorrow if time passed) instead of usual queue")
-    p.add_argument("--mode", choices=["normal", "streamer"], default="normal", help="Rendering layout mode")
+    p.add_argument("--mode", choices=list(VALID_MODES), default="normal", help="Rendering layout mode")
     p.add_argument("--facecam-crop", type=float, nargs=4, metavar=("X", "Y", "W", "H"), help="Normalized facecam crop coordinates (0.0-1.0)")
     p.add_argument("--banner", type=str, default=None, help="Path to optional banner image for normal mode")
     p.add_argument("--watermark", type=str, default=None, help="Path to optional watermark media (image/mp4)")
