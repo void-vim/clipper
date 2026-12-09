@@ -1,4 +1,12 @@
-from clipper.config import FONT_NAME, HOOK_FONT_NAME, WORDS_PER_CHUNK, KARAOKE_FONT_SIZE, HOOK_VIDEO_FONT_SIZE, HOOK_THUMBNAIL_FONT_SIZE
+from clipper.config import (
+    FONT_NAME,
+    HOOK_FONT_NAME,
+    WORDS_PER_CHUNK,
+    KARAOKE_FONT_SIZE,
+    HOOK_VIDEO_FONT_SIZE,
+    HOOK_THUMBNAIL_FONT_SIZE,
+    HOOK_BOX_PADDING,
+)
 from clipper.utils import (
     escape_ass_text,
     format_ass_timestamp,
@@ -18,7 +26,23 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
-Style: HookText,{hook_font},{hook_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,4,8,40,40,860,1
+Style: HookText,{hook_font},{hook_size},&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,{hook_padding},0,8,40,40,860,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+# Thumbnail hook header
+# with a black outline, lower lines in yellow.
+HOOK_THUMBNAIL_HEADER = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: HookThumb,{hook_font},{hook_size},&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,6,4,8,40,40,860,1
 
 [Events]
@@ -52,6 +76,7 @@ def create_ass_file(
         karaoke_size=KARAOKE_FONT_SIZE,
         hook_font=HOOK_FONT_NAME,
         hook_size=HOOK_VIDEO_FONT_SIZE,
+        hook_padding=HOOK_BOX_PADDING,
     )
 
     events = _build_hook_events(hook_text, duration, hook_y=hook_y) if hook_text else []
@@ -76,9 +101,7 @@ def create_ass_file(
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
     log("INFO", f"Writing thumbnail hook ASS file to: {short_path(ass_path)}")
 
-    header = ASS_HEADER.format(
-        karaoke_font=FONT_NAME,
-        karaoke_size=KARAOKE_FONT_SIZE,
+    header = HOOK_THUMBNAIL_HEADER.format(
         hook_font=HOOK_FONT_NAME,
         hook_size=HOOK_THUMBNAIL_FONT_SIZE,
     )
@@ -126,8 +149,10 @@ def _build_hook_events(
     hook_end = format_ass_timestamp(min(duration, 10.0))
     base_y = hook_y if hook_y is not None else 400.0
     line_height = 70
-    # Sit the hook above the main video top edge without crossing into it.
-    margin = 5.0
+    # Hook sits flush on the main video's top edge: the box grows HOOK_BOX_PADDING
+    # below the anchor, so anchoring the padding above the edge makes the box
+    # bottom land exactly on it - no gap, no crossing.
+    margin = HOOK_BOX_PADDING
     start_y = base_y - margin - (len(lines) - 1) * line_height
 
     return [

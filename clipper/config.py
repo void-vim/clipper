@@ -12,6 +12,7 @@ STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 
 KARAOKE_FONT_SIZE = 90
 HOOK_VIDEO_FONT_SIZE = 100
+HOOK_BOX_PADDING = 14
 HOOK_THUMBNAIL_FONT_SIZE = 150
 
 CHUNK_SECONDS = 10 * 60  # keep each chunk under 20 minutes

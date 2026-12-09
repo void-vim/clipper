@@ -38,3 +38,8 @@ IG_ACCOUNT_ID=your_ig_business_id
 META_API_VERSION=v27.0
 
 ```
+
+## TODO
+- make hook have a border white
+- mode full -> full-landscape 
+- new mode full-portrait (take the center)
