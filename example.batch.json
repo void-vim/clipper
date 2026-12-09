@@ -4,6 +4,7 @@
     "watermark": "txtfrompodcast" // text or media
     "banner": "./input/banner.mp4" // image or video
     "mode": "streamer", // normal|streamer|full-landscape|full-portrait
+    "transcribe": true, // false to skip transcription
     "batch": [
       {
         "start_time": 2732.0,
