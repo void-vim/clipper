@@ -8,10 +8,10 @@ from clipper.config import (
 )
 from clipper.subtitle import create_ass_file
 from clipper.utils import log, sanitize_filename
+from clipper.broll import pick_sticker
 from clipper.renderer import (
     execute_ffmpeg,
     normalize_mode,
-    pick_sticker,
     _get_video_dimensions,
     compute_normal_fg_bounds,
 )

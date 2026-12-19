@@ -142,7 +142,7 @@ def main():
 
     input_video = args.input
     batch_data = None
-    batch_file = "batch.json"
+    batch_file = os.path.join("./input", "batch.json")
     if os.path.exists(batch_file):
         batch_data = _load_json_with_comments(batch_file)
         if not input_video and isinstance(batch_data, list) and batch_data:
@@ -155,8 +155,10 @@ def main():
     render_mode = args.clip is not None
 
     if not os.path.exists(input_video):
-        log("ERROR", f"Input file '{short_path(input_video)}' not found.")
-        sys.exit(1)
+        batch_dir = os.path.dirname(batch_file)
+        candidate = os.path.join(batch_dir, os.path.basename(input_video))
+        if os.path.exists(candidate):
+            input_video = candidate
 
     if cli_auto_detect_face:
         log("INFO", "Auto-detecting streamer facecam crop...")

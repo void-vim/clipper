@@ -5,10 +5,8 @@ import shutil
 import tempfile
 
 
-from clipper.config import FONT_DIR, STICKER_DIR, WATERMARK_GAP
-from clipper.utils import escape_drawtext, escape_filter_path, log,short_path
-from clipper.broll import STICKER_MAP, find_stickers, pick_sticker
-
+from clipper.config import FONT_DIR, WATERMARK_GAP
+from clipper.utils import escape_drawtext, escape_filter_path, log, short_path
 
 VALID_MODES = ("normal", "streamer", "full-landscape", "full-portrait")
 
