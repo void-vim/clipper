@@ -110,7 +110,6 @@ def parse_args():
     p.add_argument("--input", required=False, help="Path to source podcast/video file")
     p.add_argument("--clip", type=str, help='Clip range as "start end" in seconds, e.g. --clip "155.16 188.46"', default=None)
     p.add_argument("--hook", type=str, help="Headline text shown top-center for the whole clip", default=None)
-    p.add_argument("--thumb-bottom", type=float, help="Timestamp in seconds for bottom thumbnail frame", default=None)
     p.add_argument("--upload", action="store_true", help="Schedule rendered clips to YouTube and Meta at 08:00 AM ET")
     p.add_argument("--now", action="store_true", help="Schedule for today (or tomorrow if time passed) instead of usual queue")
     p.add_argument("--mode", choices=list(VALID_MODES), default="normal", help="Rendering layout mode")
