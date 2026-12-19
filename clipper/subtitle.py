@@ -1,8 +1,9 @@
 from clipper.config import (
     FONT_NAME,
-    HOOK_FONT_NAME,
     WORDS_PER_CHUNK,
     KARAOKE_FONT_SIZE,
+    HOOK_FONT_NAME,
+    HOOK_VIDEO_FONT_NAME,
     HOOK_VIDEO_FONT_SIZE,
     HOOK_THUMBNAIL_FONT_SIZE,
     HOOK_BOX_PADDING,
@@ -26,7 +27,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Karaoke,{karaoke_font},{karaoke_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,3,1,8,10,10,1200,1
-Style: HookText,{hook_font},{hook_size},&H00000000,&H00000000,&H00FFFFFF,&H00FFFFFF,-1,0,0,0,100,100,0,0,3,{hook_padding},0,8,40,40,860,1
+Style: HookText,{hook_font},{hook_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,{hook_border},0,8,40,40,860,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -67,9 +68,6 @@ def create_ass_file(
     if hook_scale is None:
         hook_scale = text_scale
 
-    if hook_text:
-        hook_text = hook_text.upper()
-
     words_in_range = [
         w for w in word_data
         if w["end"] > start_time and w["start"] < end_time
@@ -79,13 +77,15 @@ def create_ass_file(
     karaoke_size = _scale_size(KARAOKE_FONT_SIZE, text_scale)
     hook_size = _scale_size(HOOK_VIDEO_FONT_SIZE, hook_scale)
     hook_padding = _scale_size(HOOK_BOX_PADDING, hook_scale)
+    # Cap stroke width separately from box padding so BorderStyle=1 doesn't over-thicken glyphs.
+    hook_border = max(2, min(hook_padding, _scale_size(1, hook_scale)))
 
     header = ASS_HEADER.format(
         karaoke_font=FONT_NAME,
         karaoke_size=karaoke_size,
-        hook_font=HOOK_FONT_NAME,
+        hook_font=HOOK_VIDEO_FONT_NAME,
         hook_size=hook_size,
-        hook_padding=hook_padding,
+        hook_border=hook_border,
     )
 
     events = (
@@ -155,6 +155,9 @@ def _scale_size(size: int, text_scale: float) -> int:
     return max(1, round(size * text_scale))
 
 
+# Lower = tighter lines. 1.0 ≈ font size, ~1.2 is the ASS default.
+HOOK_LINE_SPACING = 0.65
+
 def _build_hook_events(
     hook_text: str,
     duration: float,
@@ -165,21 +168,30 @@ def _build_hook_events(
     if not hook_text:
         return []
 
-    wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=35)
+    wrapped = wrap_hook_text(hook_text, max_chars_per_line=35)
     hook_lines = [escape_ass_text(line) for line in wrapped.split("\n") if line.strip()]
     if not hook_lines:
         return []
 
     hook_end = format_ass_timestamp(min(duration, 10.0))
     base_y = hook_y if hook_y is not None else 400.0
-    line_height = _scale_size(70, text_scale)
-    pos_y = max(base_y - padding, float(line_height + padding))
-    joined_text = r"\N".join(hook_lines)
 
-    return [
-        f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an2\\pos(540,{pos_y:.1f})\\q2}}{joined_text}"
-    ]
+    hook_size = _scale_size(HOOK_VIDEO_FONT_SIZE, text_scale)
+    line_step = max(1, round(hook_size * HOOK_LINE_SPACING))
+    n = len(hook_lines)
+
+    # y of the LAST line's bottom edge (\an2 = bottom-center anchor)
+    block_height = (n - 1) * line_step + hook_size
+    pos_y = max(base_y - padding, float(block_height + padding))
+
+    events = []
+    for i, line in enumerate(hook_lines):
+        y = pos_y - (n - 1 - i) * line_step
+        events.append(
+            f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
+            f"{{\\an2\\pos(540,{y:.1f})\\q2}}{line}"
+        )
+    return events
 
 
 def _build_karaoke_events(
