@@ -166,18 +166,19 @@ def _build_hook_events(
         return []
 
     wrapped = wrap_hook_text(hook_text.upper(), max_chars_per_line=35)
-    lines = [escape_ass_text(line) for line in wrapped.split("\n")]
+    hook_lines = [escape_ass_text(line) for line in wrapped.split("\n") if line.strip()]
+    if not hook_lines:
+        return []
+
     hook_end = format_ass_timestamp(min(duration, 10.0))
     base_y = hook_y if hook_y is not None else 400.0
     line_height = _scale_size(70, text_scale)
-    margin = padding
-    start_y = base_y - margin - (len(lines) - 1) * line_height
-    start_y = max(start_y, line_height + padding)
+    pos_y = max(base_y - padding, float(line_height + padding))
+    joined_text = r"\N".join(hook_lines)
 
     return [
         f"Dialogue: 1,0:00:00.00,{hook_end},HookText,,0,0,0,,"
-        f"{{\\an2\\pos(540,{start_y + i * line_height:.1f})\\q2}}{line}"
-        for i, line in enumerate(lines)
+        f"{{\\an2\\pos(540,{pos_y:.1f})\\q2}}{joined_text}"
     ]
 
 
