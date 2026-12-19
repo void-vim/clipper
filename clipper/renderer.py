@@ -163,9 +163,10 @@ def execute_ffmpeg(
         base = (
             "[0:v]"
             "scale=1080:1920:force_original_aspect_ratio=increase,"
-            "crop=1080:1920[bg];"
-            "[bg]"
-            "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill[bg_dark];"
+            "crop=1080:1920,"
+            "scale=216:384,gblur=sigma=6,"
+            "scale=1080:1920:flags=bicubic,"
+            "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.25:t=fill[bg_dark];"
             "[0:v]"
             "scale=1620:-2[fg];"
             "[bg_dark][fg]"
