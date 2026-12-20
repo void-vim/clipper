@@ -13,6 +13,26 @@ def format_ass_timestamp(seconds: float) -> str:
     return f"{hours}:{minutes:02d}:{secs:05.2f}"
 
 
+def parse_time_to_seconds(value) -> float:
+    """Parse a time value into seconds.
+
+    Accepts numeric seconds ("920", "920.5"), "MM:SS", and "HH:MM:SS".
+    """
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    parts = text.split(":")
+    if len(parts) == 1:
+        return float(text)
+    if len(parts) == 2:
+        minutes, seconds = parts
+        return float(minutes) * 60 + float(seconds)
+    if len(parts) == 3:
+        hours, minutes, seconds = parts
+        return float(hours) * 3600 + float(minutes) * 60 + float(seconds)
+    raise ValueError(f"Invalid time value: {value!r}")
+
+
 def escape_ass_text(text: str) -> str:
     return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
 

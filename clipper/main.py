@@ -12,7 +12,7 @@ from clipper.io import load_transcript_file, parse_srt_file
 from clipper.renderer import VALID_MODES, render_thumbnail, prepend_thumbnail_to_video
 from clipper.subtitle import create_hook_ass_file
 from clipper.uploader import schedule_meta, schedule_youtube
-from clipper.utils import log, short_path, detect_facecam_crop
+from clipper.utils import log, short_path, detect_facecam_crop, parse_time_to_seconds
 
 
 def _load_json_with_comments(path: str):
@@ -183,16 +183,25 @@ def main():
                 for item in items:
                     if "start_time" not in item or "end_time" not in item:
                         continue
+                    try:
+                        start_sec = parse_time_to_seconds(item["start_time"])
+                        end_sec = parse_time_to_seconds(item["end_time"])
+                    except ValueError:
+                        log("ERROR", f"Invalid start_time/end_time for item {item!r}. Use seconds (920) or HH:MM (15:20) or HH:MM:SS (15:20:30).")
+                        sys.exit(1)
+                    if end_sec <= start_sec:
+                        log("ERROR", f"end_time must be greater than start_time in item {item!r}. Got start={start_sec}, end={end_sec}.")
+                        sys.exit(1)
                     thumb_bot = (
-                        float(item["thumb_bottom_time"])
+                        parse_time_to_seconds(item["thumb_bottom_time"])
                         if item.get("thumb_bottom_time") is not None
-                        else float(item["end_time"])
+                        else end_sec
                     )
                     clip_banner = item.get("banner") or entry_banner or args.banner
                     clip_watermark = item.get("watermark") or entry_watermark or args.watermark
                     batch_clips.append((
-                        float(item["start_time"]),
-                        float(item["end_time"]),
+                        start_sec,
+                        end_sec,
                         (item.get("hook") or "").strip() or None,
                         thumb_bot,
                         clip_banner,
