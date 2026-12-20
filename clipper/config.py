@@ -4,17 +4,20 @@ from zoneinfo import ZoneInfo
 WHISPER_MODEL = "small"
 DEBUG = False  # when False, temp .ass file is deleted after render
 WORDS_PER_CHUNK = 1  # 3-4 words visible at once
-FONT_NAME = "Luckiest Guy"  # must match font's internal name, not filename use `fc-scan --format "%{family}\n" input/font/LuckiestGuy.ttf`
-HOOK_FONT_NAME = "Anton"
+
+KARAOKE_FONT_NAME = "Luckiest Guy"  # must match font's internal name, not filename use `fc-scan --format "%{family}\n" input/font/LuckiestGuy.ttf`
+KARAOKE_FONT_SIZE = 90
+
+HOOK_THUMB_FONT_NAME = "Anton"
+HOOK_THUMB_FONT_SIZE = 150
+
 HOOK_VIDEO_FONT_NAME = "Poppins"
+HOOK_VIDEO_FONT_SIZE = 100
+HOOK_VIDEO_BOX_PADDING = 0
+
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "font")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output")
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
-
-KARAOKE_FONT_SIZE = 90
-HOOK_VIDEO_FONT_SIZE = 100
-HOOK_BOX_PADDING = 2
-HOOK_THUMBNAIL_FONT_SIZE = 150
 
 FULL_LANDSCAPE_TEXT_SCALE = 0.7
 FULL_LANDSCAPE_HOOK_SCALE = 0.85

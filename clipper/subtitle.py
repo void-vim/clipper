@@ -1,12 +1,12 @@
 from clipper.config import (
-    FONT_NAME,
+    KARAOKE_FONT_NAME,
     WORDS_PER_CHUNK,
     KARAOKE_FONT_SIZE,
-    HOOK_FONT_NAME,
+    HOOK_THUMB_FONT_NAME,
+    HOOK_THUMB_FONT_SIZE,
     HOOK_VIDEO_FONT_NAME,
     HOOK_VIDEO_FONT_SIZE,
-    HOOK_THUMBNAIL_FONT_SIZE,
-    HOOK_BOX_PADDING,
+    HOOK_VIDEO_BOX_PADDING,
 )
 from clipper.utils import (
     escape_ass_text,
@@ -35,7 +35,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 # Thumbnail hook header
 # with a black outline, lower lines in yellow.
-HOOK_THUMBNAIL_HEADER = """[Script Info]
+HOOK_THUMB_HEADER = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
 PlayResY: 1920
@@ -76,12 +76,12 @@ def create_ass_file(
     duration = end_time - start_time
     karaoke_size = _scale_size(KARAOKE_FONT_SIZE, text_scale)
     hook_size = _scale_size(HOOK_VIDEO_FONT_SIZE, hook_scale)
-    hook_padding = _scale_size(HOOK_BOX_PADDING, hook_scale)
+    hook_padding = _scale_size(HOOK_VIDEO_BOX_PADDING, hook_scale)
     # Cap stroke width separately from box padding so BorderStyle=1 doesn't over-thicken glyphs.
     hook_border = max(2, min(hook_padding, _scale_size(1, hook_scale)))
 
     header = ASS_HEADER.format(
-        karaoke_font=FONT_NAME,
+        karaoke_font=KARAOKE_FONT_NAME,
         karaoke_size=karaoke_size,
         hook_font=HOOK_VIDEO_FONT_NAME,
         hook_size=hook_size,
@@ -116,9 +116,9 @@ def create_ass_file(
 def create_hook_ass_file(hook_text: str, ass_path: str, duration: float = 1.0):
     log("INFO", f"Writing thumbnail hook ASS file to: {short_path(ass_path)}")
 
-    header = HOOK_THUMBNAIL_HEADER.format(
-        hook_font=HOOK_FONT_NAME,
-        hook_size=HOOK_THUMBNAIL_FONT_SIZE,
+    header = HOOK_THUMB_HEADER.format(
+        hook_font=HOOK_THUMB_FONT_NAME,
+        hook_size=HOOK_THUMB_FONT_SIZE,
     )
 
     if hook_text:
@@ -162,7 +162,7 @@ def _build_hook_events(
     hook_text: str,
     duration: float,
     hook_y: float | None = None,
-    padding: int = HOOK_BOX_PADDING,
+    padding: int = HOOK_VIDEO_BOX_PADDING,
     text_scale: float = 1.0,
 ) -> list:
     if not hook_text:
