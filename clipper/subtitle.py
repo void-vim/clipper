@@ -7,6 +7,7 @@ from clipper.config import (
     HOOK_VIDEO_FONT_NAME,
     HOOK_VIDEO_FONT_SIZE,
     HOOK_VIDEO_BOX_PADDING,
+    HOOK_VIDEO_LINE_SPACING
 )
 from clipper.utils import (
     escape_ass_text,
@@ -155,9 +156,6 @@ def _scale_size(size: int, text_scale: float) -> int:
     return max(1, round(size * text_scale))
 
 
-# Lower = tighter lines. 1.0 ≈ font size, ~1.2 is the ASS default.
-HOOK_LINE_SPACING = 0.65
-
 def _build_hook_events(
     hook_text: str,
     duration: float,
@@ -177,7 +175,7 @@ def _build_hook_events(
     base_y = hook_y if hook_y is not None else 400.0
 
     hook_size = _scale_size(HOOK_VIDEO_FONT_SIZE, text_scale)
-    line_step = max(1, round(hook_size * HOOK_LINE_SPACING))
+    line_step = max(1, round(hook_size * HOOK_VIDEO_LINE_SPACING))
     n = len(hook_lines)
 
     # y of the LAST line's bottom edge (\an2 = bottom-center anchor)

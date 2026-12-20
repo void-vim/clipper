@@ -14,6 +14,7 @@ HOOK_THUMB_FONT_SIZE = 150
 HOOK_VIDEO_FONT_NAME = "Poppins"
 HOOK_VIDEO_FONT_SIZE = 100
 HOOK_VIDEO_BOX_PADDING = 0
+HOOK_VIDEO_LINE_SPACING = 0.65 # Lower = tighter lines.
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "font")
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output")
