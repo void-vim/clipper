@@ -5,10 +5,10 @@ Generate vertical short clips from podcast video and schedule them to YouTube an
 ## Mode
 | Mode | Composition | Banner | Hook |
 | --- | --- | --- | --- |
-| `normal` | Blurred/darkened `1080x1920` background with `1620px`-wide centered foreground | Yes | Top of foreground |
+| `normal` | Blurred/darkened `1080x1920` background with foreground fit to canvas width (no zoom), centered | Yes | Top of foreground |
+| `normal:N` | Same as `normal`, but foreground zoomed by `N` percent (e.g. `normal:50` → `1620px` wide, the previous fixed behavior) | Yes | Top of foreground |
 | `streamer` | `1080x960` gameplay stacked over `1080x960` cropped facecam | No | No (karaoke centered) |
-| `full-landscape` | Letterboxed `1080x1920` canvas with black padding | Yes | Top of foreground |
-| `full-portrait` | `1080x1920` center-cropped fill | No | No |
+| `portrait` | `1080x1920` center-cropped fill | No | No |
 
 ## CLI Flags
 
@@ -17,9 +17,9 @@ Generate vertical short clips from podcast video and schedule them to YouTube an
 | `--input` | `str` | Path to source podcast/video file (optional if provided in `input/batch.json`) |
 | `--clip` | `str` | Clip range as `"start end"` in seconds, e.g. `--clip "155.16 188.46"` |
 | `--hook` | `str` | Headline text shown top-center for the whole clip |
-| `--mode` | `choice` | Rendering layout mode: `normal` (default), `streamer`, `full-landscape`, `full-portrait` |
+| `--mode` | `str` | Rendering layout mode: `normal` (default, no zoom), `streamer`, `portrait`, or `normal:N` for an optional zoom percent (e.g. `normal:50`) |
 | `--facecam-crop` | `4 floats` | Normalized facecam crop coordinates `X Y W H` (`0.0-1.0`) for `streamer` mode |
-| `--banner` | `str` | Path to optional banner image (`normal` / `full-landscape` modes) |
+| `--banner` | `str` | Path to optional banner image (`normal` mode) |
 | `--watermark` | `str` | Path to optional watermark media (image/mp4) or fallback text |
 | `--skip-transcribe` | `flag` | Skip transcription (uses cached transcript or renders without subtitles) |
 | `--upload` | `flag` | Schedule rendered clips to YouTube and Meta at 08:00 AM ET |

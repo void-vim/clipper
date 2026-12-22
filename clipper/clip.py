@@ -2,8 +2,6 @@ import os
 
 from clipper.config import (
     DEBUG,
-    FULL_LANDSCAPE_HOOK_SCALE,
-    FULL_LANDSCAPE_TEXT_SCALE,
     OUTPUT_DIR,
 )
 from clipper.subtitle import create_ass_file
@@ -14,32 +12,20 @@ from clipper.renderer import (
     normalize_mode,
     _get_video_dimensions,
     compute_normal_fg_bounds,
+    _normal_fg_width,
+    _parse_normal_zoom,
 )
 
-def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
+def _compute_normal_karaoke_y(input_video: str, lift_from_bottom: float = 90.0, zoom: float | None = None) -> float:
     src_w, src_h = _get_video_dimensions(input_video)
-    fg_h = round((src_h * (1620 / src_w)) / 2) * 2
+    fg_w = _normal_fg_width(zoom)
+    fg_h = round((src_h * (fg_w / src_w)) / 2) * 2
     # Main video is centered vertically on a 1920px canvas.
     fg_bottom = (1920 + fg_h) / 2.0
     return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
-def _compute_full_landscape_karaoke_y(input_video: str, lift_from_bottom: float = 90.0) -> float:
-    src_w, src_h = _get_video_dimensions(input_video)
-    scaled_h = round(src_h * (1080.0 / src_w))
-    if scaled_h > 1920:
-        scaled_h = round(src_h * (1920.0 / src_h))
-    fg_bottom = (1920.0 + scaled_h) / 2.0
-    return max(200.0, min(1820.0, fg_bottom - lift_from_bottom))
 
-def _compute_full_landscape_hook_y(input_video: str) -> float:
-    src_w, src_h = _get_video_dimensions(input_video)
-    scaled_h = round(src_h * (1080.0 / src_w))
-    if scaled_h > 1920:
-        scaled_h = round(src_h * (1920.0 / src_h))
-    fg_top = (1920.0 - scaled_h) / 2.0
-    return fg_top
-
-def _compute_full_portrait_karaoke_y(lift_from_bottom: float = 600.0) -> float:
+def _compute_portrait_karaoke_y(lift_from_bottom: float = 600.0) -> float:
     return 1920.0 - lift_from_bottom
 
 
@@ -55,9 +41,10 @@ def render_single_clip(
     banner_path=None,
     watermark_path=None,
 ):
-    mode = normalize_mode(mode)
+    mode_name = normalize_mode(mode)
+    normal_zoom = _parse_normal_zoom(mode)
 
-    log("INFO", f"Clip rendering mode: {mode}")
+    log("INFO", f"Clip rendering mode: {mode_name}" + (f" zoom={normal_zoom}%" if normal_zoom is not None else ""))
 
     duration = end_time - start_time
     clip_range_suffix = f"{start_time:.2f}-{end_time:.2f}".replace(".", "_")
@@ -75,16 +62,11 @@ def render_single_clip(
 
     text_scale = 1.0
     hook_scale = 1.0
-    if mode == "normal":
-        karaoke_y = _compute_normal_karaoke_y(input_video)
-        hook_y = compute_normal_fg_bounds(input_video)[0]
-    elif mode == "full-landscape":
-        karaoke_y = _compute_full_landscape_karaoke_y(input_video)
-        hook_y = _compute_full_landscape_hook_y(input_video)
-        text_scale = FULL_LANDSCAPE_TEXT_SCALE
-        hook_scale = FULL_LANDSCAPE_HOOK_SCALE
-    elif mode == "full-portrait":
-        karaoke_y = _compute_full_portrait_karaoke_y()
+    if mode_name == "normal":
+        karaoke_y = _compute_normal_karaoke_y(input_video, zoom=normal_zoom)
+        hook_y = compute_normal_fg_bounds(input_video, zoom=normal_zoom)[0]
+    elif mode_name == "portrait":
+        karaoke_y = _compute_portrait_karaoke_y()
         hook_y = None
     else:
         karaoke_y = None
@@ -94,8 +76,8 @@ def render_single_clip(
         start_time,
         end_time,
         temp_ass_file,
-        hook_text=None if mode in ("streamer", "full-portrait") else hook_text,
-        center_karaoke=(mode == "streamer"),
+        hook_text=None if mode_name in ("streamer", "portrait") else hook_text,
+        center_karaoke=(mode_name == "streamer"),
         karaoke_y=karaoke_y,
         hook_y=hook_y,
         text_scale=text_scale,

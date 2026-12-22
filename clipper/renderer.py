@@ -8,15 +8,46 @@ import tempfile
 from clipper.config import FONT_DIR, WATERMARK_GAP
 from clipper.utils import escape_drawtext, escape_filter_path, log, short_path
 
-VALID_MODES = ("normal", "streamer", "full-landscape", "full-portrait")
+VALID_MODES = ("normal", "streamer", "portrait")
+
+
+def _even(value: float) -> int:
+    return int(round(value / 2.0)) * 2
+
+
+def _normal_fg_width(zoom: float | None) -> int:
+    """Foreground width for normal mode. None/absent zoom -> canvas width (no zoom)."""
+    if zoom is None:
+        return 1080
+    return _even(round(1080.0 * (1.0 + zoom / 100.0)))
+
+
+def _parse_normal_zoom(mode: str | None) -> float | None:
+    """Parse an optional zoom percent from a mode string like 'normal:50' or 'normal:10 20 30 40'.
+
+    Returns the zoom percent, or None when no ':number' suffix is present.
+    """
+    resolved = (mode or "normal").strip()
+    if ":" not in resolved:
+        return None
+    _, _, rest = resolved.partition(":")
+    token = rest.strip().split(None, 1)[0] if rest.strip() else ""
+    if not token:
+        return None
+    try:
+        return max(0.0, float(token))
+    except ValueError:
+        return None
+
 
 def normalize_mode(mode: str | None) -> str:
-    resolved = (mode or "normal").strip().lower()
-    if resolved not in VALID_MODES:
+    resolved = (mode or "normal").strip()
+    name = resolved.split(":", 1)[0].strip().lower()
+    if name not in VALID_MODES:
         raise ValueError(
             f"Unsupported rendering mode: {mode} (expected one of: {', '.join(VALID_MODES)})"
         )
-    return resolved
+    return name
 
 
 def _build_ass_filter(ass_file: str) -> str:
@@ -63,9 +94,10 @@ def _resolve_watermark_path(watermark_path: str | None) -> str | None:
     log("WARN", f"Watermark not found, skipping: {watermark_path}")
     return None
 
-def compute_normal_fg_bounds(video_path: str) -> tuple[float, float]:
+def compute_normal_fg_bounds(video_path: str, zoom: float | None = None) -> tuple[float, float]:
     src_w, src_h = _get_video_dimensions(video_path)
-    fg_h = round((src_h * (1620 / src_w)) / 2) * 2
+    fg_w = _normal_fg_width(zoom)
+    fg_h = round((src_h * (fg_w / src_w)) / 2) * 2
     fg_top = (1920.0 - fg_h) / 2.0
     fg_bottom = (1920.0 + fg_h) / 2.0
     return fg_top, fg_bottom
@@ -86,8 +118,9 @@ def execute_ffmpeg(
 ):
     log("INFO", "Executing FFmpeg render pipeline...")
     mode = normalize_mode(mode)
+    normal_zoom = _parse_normal_zoom(mode)
 
-    resolved_banner = _resolve_banner_path(banner_path) if mode in ("normal", "full-landscape") else None
+    resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
     resolved_watermark = None
     watermark_text = None
     if watermark_path:
@@ -123,29 +156,7 @@ def execute_ffmpeg(
             "[game][cam]vstack=inputs=2[vbase]"
         )
 
-    elif mode == "full-landscape":
-        _src_w, _src_h = _get_video_dimensions(input_vid)
-        _scaled_h = round(_src_h * (1080.0 / _src_w))
-        if _scaled_h > 1920:
-            _scaled_h = round(_src_h * (1920.0 / _src_h))
-        fg_bottom_landscape = (1920.0 + _scaled_h) / 2.0
-        base = (
-            "[0:v]"
-            "scale=1080:1920:force_original_aspect_ratio=decrease,"
-            "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
-            "setsar=1[vbg]"
-        )
-        if resolved_banner:
-            banner_input_idx = next_input_idx
-            next_input_idx += 1
-            base += (
-                f";[{banner_input_idx}:v]scale=1080:-2,format=rgba[banner];"
-                f"[vbg][banner]overlay=(W-w)/2:{fg_bottom_landscape:.1f}[vbase]"
-            )
-        else:
-            base += ";[vbg]null[vbase]"
-
-    elif mode == "full-portrait":
+    elif mode == "portrait":
         base = (
             "[0:v]"
             "scale=1080:1920:force_original_aspect_ratio=increase,"
@@ -155,8 +166,10 @@ def execute_ffmpeg(
 
     else:
         src_w, src_h = _get_video_dimensions(input_vid)
-        # Foreground scales to width 1620 with even height on a 1920px canvas.
-        fg_h = round((src_h * (1620 / src_w)) / 2) * 2
+        # Foreground scales to a width based on the optional normal-mode zoom (default 1080 = no zoom).
+        # E.g. normal:50 -> 1620px wide (current fixed behavior); normal (no :number) -> 1080px (no zoom).
+        fg_w = _normal_fg_width(normal_zoom)
+        fg_h = round((src_h * (fg_w / src_w)) / 2) * 2
         fg_top = (1920.0 - fg_h) / 2.0
         fg_bottom = (1920.0 + fg_h) / 2.0
 
@@ -167,8 +180,7 @@ def execute_ffmpeg(
             "scale=216:384,gblur=sigma=6,"
             "scale=1080:1920:flags=bicubic,"
             "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.25:t=fill[bg_dark];"
-            "[0:v]"
-            "scale=1620:-2[fg];"
+            f"[0:v]scale={fg_w}:-2[fg];"
             "[bg_dark][fg]"
             "overlay=(W-w)/2:(H-h)/2[vfg]"
         )
@@ -193,16 +205,10 @@ def execute_ffmpeg(
 
     if resolved_watermark and watermark_input_idx is not None:
         filter_parts.append(f"[{watermark_input_idx}:v]scale=220:-2,format=rgba[wmmedia]")
-        if mode == "full-landscape":
+        if mode == "normal":
             _sw, _sh = _get_video_dimensions(input_vid)
-            _sch = round(_sh * (1080.0 / _sw))
-            if _sch > 1920:
-                _sch = round(_sh * (1920.0 / _sh))
-            _top = (1920.0 - _sch) / 2.0
-            filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{_top + WATERMARK_GAP}[vwm]")
-        elif mode == "normal":
-            _sw, _sh = _get_video_dimensions(input_vid)
-            _fh = round((_sh * (1620.0 / _sw)) / 2) * 2
+            _fw = _normal_fg_width(normal_zoom)
+            _fh = round((_sh * (_fw / _sw)) / 2) * 2
             _top = (1920.0 - _fh) / 2.0
             filter_parts.append(f"[{current}][wmmedia]overlay={WATERMARK_GAP}:{_top + WATERMARK_GAP}[vwm]")
         else:
@@ -349,6 +355,7 @@ def render_thumbnail(
 ):
     log("INFO", "Executing FFmpeg thumbnail render...")
     mode = normalize_mode(mode)
+    normal_zoom = _parse_normal_zoom(mode)
 
     if mode == "streamer":
         x, y, w, h = _validate_facecam_crop(facecam_crop)
@@ -372,10 +379,15 @@ def render_thumbnail(
         ]
 
     else:
-        # Original normal-mode thumbnail composition.
+        # Original normal-mode thumbnail composition (optional zoom when mode carries :number).
+        fg_w = _normal_fg_width(normal_zoom)
+        if normal_zoom is None:
+            half_scale = "scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960"
+        else:
+            half_scale = f"scale={fg_w}:-2:force_original_aspect_ratio=increase,crop=1080:960"
         filter_parts = [
-            "[0:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[top]",
-            "[1:v]scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960[bot]",
+            f"[0:v]{half_scale}[top]",
+            f"[1:v]{half_scale}[bot]",
             "[top][bot]vstack=inputs=2[stacked]",
         ]
 

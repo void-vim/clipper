@@ -20,9 +20,6 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output")
 STICKER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "input", "sticker")
 
-FULL_LANDSCAPE_TEXT_SCALE = 0.7
-FULL_LANDSCAPE_HOOK_SCALE = 0.85
-
 CHUNK_SECONDS = 10 * 60  # keep each chunk under 20 minutes
 COOLING_DELAY_SECONDS = 3 * 60
 
