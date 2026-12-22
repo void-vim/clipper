@@ -51,8 +51,11 @@ def main():
             continue
         now_flag = args.date is not None
         start_date = args.date if isinstance(args.date, str) else None
-        schedule_youtube(clip_path, title=title, description=desc, now=now_flag, start_date=start_date)
-        schedule_meta(clip_path, caption=desc or title, now=now_flag, start_date=start_date)
+        yt_kwargs = {}
+        if desc:
+            yt_kwargs["description"] = desc
+        schedule_youtube(clip_path, title=title, now=now_flag, start_date=start_date, **yt_kwargs)
+        schedule_meta(clip_path, caption=desc, now=now_flag, start_date=start_date)
 
     log("INFO", "Upload scheduling complete.")
 
