@@ -117,8 +117,8 @@ def execute_ffmpeg(
     watermark_path: str = None,
 ):
     log("INFO", "Executing FFmpeg render pipeline...")
-    mode = normalize_mode(mode)
     normal_zoom = _parse_normal_zoom(mode)
+    mode = normalize_mode(mode)
 
     resolved_banner = _resolve_banner_path(banner_path) if mode == "normal" else None
     resolved_watermark = None
@@ -354,8 +354,8 @@ def render_thumbnail(
     facecam_crop: dict = None,
 ):
     log("INFO", "Executing FFmpeg thumbnail render...")
-    mode = normalize_mode(mode)
     normal_zoom = _parse_normal_zoom(mode)
+    mode = normalize_mode(mode)
 
     if mode == "streamer":
         x, y, w, h = _validate_facecam_crop(facecam_crop)
@@ -384,7 +384,7 @@ def render_thumbnail(
         if normal_zoom is None:
             half_scale = "scale=1080:960:force_original_aspect_ratio=increase,crop=1080:960"
         else:
-            half_scale = f"scale={fg_w}:-2:force_original_aspect_ratio=increase,crop=1080:960"
+            half_scale = f"scale={fg_w}:960:force_original_aspect_ratio=increase,crop=1080:960"
         filter_parts = [
             f"[0:v]{half_scale}[top]",
             f"[1:v]{half_scale}[bot]",
