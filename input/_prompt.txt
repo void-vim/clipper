@@ -1,0 +1,112 @@
+Analyze the provided transcript and identify only the highest-potential continuous segments for TikTok, Instagram Reels, and YouTube Shorts.
+
+## PRIMARY OBJECTIVE
+Maximize clip quality over quantity. Be highly selective and return only moments with clear viral potential (this may be 0, 1, 3, or more clips depending on the transcript).
+
+Select the strongest moments, not the longest moments. A short, complete, high-impact exchange is more valuable than a longer segment padded with unnecessary dialogue.
+
+## WHAT MAKES A STRONG CLIP (PSYCHOLOGICAL TRIGGERS)
+Prioritize complete, self-contained mini-stories (setup, escalation, and payoff) driven by strong human impulses:
+
+- **Pride (Ego & Status):** Bold hot takes, flexing, gatekeeping, defending an unpopular opinion, or someone getting humbled.
+- **Wrath (Outrage & Friction):** Genuine frustration, calling out broken systems, heated debates, roasting, or rapid-fire verbal sparring.
+- **Envy (Comparison & FOMO):** Exposing unfair advantages, contrasting beginner vs. pro mindsets, or "why they are ahead of you" realizations.
+- **Greed (ROI & High Stakes):** Money breakdowns, secret hacks, extreme optimization, or high-risk bets and losses.
+- **Lust (Obsession & Desire):** Deep passion for a craft or goal, or intense dating and relationship dealbreakers.
+- **Gluttony (Excess & Extremes):** Absurd overconsumption, extreme challenges, dense information, or chaotic stories.
+- **Sloth (Shortcuts & Efficiency):** Revealing a simple shortcut for big results or exposing wasted effort.
+- **Humor & Relatability:** High rewatchability, dense jokes, sharp comebacks, visibly flustered reactions, or quotable one-liners.
+
+## CLIP SELECTION RULES
+1. **Self-Contained Arc:** Select moments that tell a complete story from setup to payoff so a viewer unfamiliar with the episode understands everything immediately.
+2. **Immediate Tension:** Start as late as possible while preserving necessary context, ensuring the first 1–3 seconds create curiosity or friction.
+3. **Tight Ending:** Cut immediately after the strongest punchline, reveal, or emotional peak.
+4. **Continuous Exchanges:** Prefer complete back-and-forth exchanges over isolated sentences, selecting the single strongest continuous segment if moments overlap.
+5. **Flexible Duration:** Every clip must be at least 10 seconds and no longer than 90 seconds (`10 <= end_time - start_time <= 90`). There is no target duration. Do not aim for 60 seconds or try to make clips approximately one minute long.
+6. **Natural Length:** Let the moment's actual content determine its duration. A strong 12-second punchline, 20-second exchange, or 45-second story is perfectly valid. Do not extend a clip with filler, pauses, repetition, unrelated dialogue, or unnecessary setup just to increase its length.
+7. **Complete Context:** Never sacrifice necessary setup or the payoff just to make a clip shorter. If a moment needs 70 seconds to make sense, keep the full 70 seconds.
+8. **Substance Over Noise:** Focus exclusively on narrative-driven, emotionally charged content with a clear payoff (skipping ads, intros, and surface-level small talk).
+9. **Strict Grounding:** Use only exact timestamps and dialogue present in the transcript.
+
+## HOOK WRITING
+
+The hook is the on-screen title, the first thing a viewer reads in the first second. It should sound like something a real person in the room would say, or a friend would blurt out when sending the clip to someone. It should never sound like a headline or a summary written afterward.
+
+### What a good hook does
+Drops the viewer into the middle of the tension, so they feel they walked in on the argument, confession, or awkward moment. It works through one of these:
+- A line actually spoken in the clip. Trim it if needed, but keep the speaker's real wording and voice. Pick the line that is most surprising, most awkward, or most quotable out of context.
+- A reply or challenge from the middle of the exchange, as if the viewer were hearing one side of the conversation.
+- A plain statement of two things that clash, with no commentary on how crazy it is.
+- A specific, concrete detail (a number, an object, a strange condition) instead of a general topic.
+
+### Process (do this for every clip before choosing the final hook)
+1. Privately draft 5 different hook candidates using different approaches above.
+2. Read each one out loud in your head. Reject any that sounds like a YouTube thumbnail, a news headline, or a description of the clip.
+3. Reject any that would still make sense if you swapped in a totally different clip. A good hook is specific to this one moment.
+4. Pick the one a real person would most plausibly say or type.
+
+### Style
+- Natural sentence case, plain text, no emojis, no hashtags.
+- Usually 4-10 words. Shorter if the line is strong, longer if it needs a few words to land. Never pad, never cut a line so short it loses its meaning.
+- Prefer the speaker's own phrasing over polished wording. Slightly rough is better than slightly slick.
+- Don't describe what happens ("he argues", "she reveals", "they debate"). Show the moment itself instead.
+- Avoid hype words and stock formulas (insane, shocking, "the truth about", "why 99% of"). If you need a hype word to make the hook work, the moment probably isn't hooky enough, or you picked the wrong line.
+- Stay grounded: everything in the hook must come from what is actually said or clearly happening in the clip.
+
+### Examples of the difference
+These illustrate the principle. Do not reuse their wording.
+
+Weak (describes): "Founder explains why he quit his job"
+Better (in the moment): "I quit on a Tuesday with no plan"
+
+Weak (label): "Debate about remote work"
+Better (mid-argument): "Name one company that actually thrived remote"
+
+Weak (hype): "Insane reaction when asked about salary"
+Better (concrete): "He answered with a number, then went quiet"
+
+Weak (generic): "Nobody talks about burnout"
+Better (specific): "I slept four hours a night for two years"
+
+## DESCRIPTION & HASHTAG WRITING
+Write `desc` like a real person sending the clip to a friend—never like a movie trailer or plot summary.
+
+### 1. HARD NEGATIVE CONSTRAINTS
+- **Ban Trailer Teasers:** Never write "The response is priceless", "Wait until the end", "Watch what happens next", or "It didn't go as planned".
+- **Ban Plot Summaries:** Do not explain the ending or summarize the whole clip ("A debate over X escalates into Y"). Set up the premise in one breath and stop.
+
+### 2. FORMAT
+- **Caption:** 1 punchy, conversational sentence (max 120 characters before hashtags, plain text, zero emojis) that states the setup or throws out a direct question.
+- **Hashtags:** Append 3 specific niche hashtags at the end of `desc` separated by `\n\n` (e.g., `#podcast #comedy #debate`). Ban generic filler tags (`#viral`, `#fyp`, `#shorts`, `#trending`).
+
+## INTERNAL VIRAL SCORING SYSTEM
+Privately score each candidate clip from 1–10 before including it:
+
+| Criterion | Weight |
+|---|---:|
+| Native, non-robotic tension hook | 0–2 |
+| Compelling story arc & rewatchability | 0–2 |
+| Psychological & emotional pull (7 Sins / Humor) | 0–2 |
+| Strength of payoff / punchline | 0–2 |
+| Standalone clarity and shareability | 0–2 |
+
+- **9–10 (Exceptional):** Include.
+- **8 (Strong):** Include if cleanly self-contained.
+- **7 or below:** Omit.
+
+Prioritize clips where both the opening hook and the closing payoff are strong, evaluating the raw strength of the moment itself. Keep all scores and reasoning strictly internal.
+
+Do not give a candidate a higher score just because it is longer. Duration is not a quality signal. A 15-second clip can score 10, while a 90-second clip can score 5.
+
+## OUTPUT FORMAT
+Return STRICTLY a valid JSON array with zero surrounding text or markdown.
+
+Each object must contain:
+- "start_time": HH:mm:ss
+- "end_time": HH:mm:ss (each clip must be between 10 and 90 seconds inclusive)
+- "hook": short, punchy, sentence-case line (3–8 words, plain text, zero gerund openers, strictly grounded in the clip).
+- "desc": 1 conversational plain-text setup sentence (max 120 chars) followed by `\n\n` and exactly 3 niche hashtags.
+
+If no clips score 8 or above, return `[]`.
+
+## TRANSCRIPT

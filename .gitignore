@@ -1,6 +1,9 @@
 input/*
 !input/font/
 !input/sticker/
+!input/_batch.example.json
+!input/_prompt.txt
+!input/_dowloader.txt
 output/
 batch.json
 upload.json

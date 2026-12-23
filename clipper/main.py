@@ -141,7 +141,7 @@ def main():
 
     input_video = args.input
     batch_data = None
-    batch_file = os.path.join("./input", "batch.json")
+    batch_file = os.path.join("./input", "_batch.json")
     if os.path.exists(batch_file):
         batch_data = _load_json_with_comments(batch_file)
         if not input_video and isinstance(batch_data, list) and batch_data:

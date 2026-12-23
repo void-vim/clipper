@@ -14,7 +14,7 @@ Generate vertical short clips from podcast video and schedule them to YouTube an
 
 | Flag | Type | Description |
 | :--- | :--- | :--- |
-| `--input` | `str` | Path to source podcast/video file (optional if provided in `input/batch.json`) |
+| `--input` | `str` | Path to source podcast/video file (optional if provided in `input/_batch.json`) |
 | `--clip` | `str` | Clip range as `"start end"` in seconds, e.g. `--clip "155.16 188.46"` |
 | `--hook` | `str` | Headline text shown top-center for the whole clip |
 | `--mode` | `str` | Rendering layout mode: `normal` (default, no zoom), `streamer`, `portrait`, or `normal:N` for an optional zoom percent (e.g. `normal:50`) |
