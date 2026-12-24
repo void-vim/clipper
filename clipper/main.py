@@ -327,11 +327,9 @@ def main():
                 )
                 prepend_thumbnail_to_video(out, _thumbnail_path_for(out))
                 sidecar = os.path.splitext(out)[0] + ".json"
-                sidecar_data = {}
                 if desc:
-                    sidecar_data["desc"] = desc
-                with open(sidecar, "w") as f:
-                    json.dump(sidecar_data, f)
+                    with open(sidecar, "w") as f:
+                        json.dump({"desc": desc}, f)
                 outputs.append(out)
                 if i < len(batch_clips):
                     log("INFO", "Waiting 5s before next clip...")
